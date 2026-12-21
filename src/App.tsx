@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, CalendarDays, MapPin, ReceiptText, Settings, Store } from 'lucide-react';
+import {
+  AlertCircle,
+  BarChart3,
+  Boxes,
+  CalendarDays,
+  CheckCircle2,
+  Info,
+  MapPin,
+  ReceiptText,
+  Settings,
+  Store,
+  X,
+} from 'lucide-react';
 import {
   AgendaItem,
   AppView,
@@ -118,7 +130,11 @@ export default function App() {
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const [waActiveAgenda, setWaActiveAgenda] = useState<AgendaItem | null>(null);
-  const [toast, setToast] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    tone: 'success' | 'info' | 'error';
+  } | null>(null);
 
   const pwa = usePWAInstall();
 
@@ -128,13 +144,16 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
 
-  const showToast = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
-    setToast({ text, tone });
-  }, []);
+  const showToast = useCallback(
+    (text: string, tone: 'success' | 'info' | 'error' = 'success') => {
+      setToast({ id: Date.now(), text, tone });
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3400);
+    const timer = window.setTimeout(() => setToast(null), toast.tone === 'error' ? 4600 : 3600);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -202,11 +221,23 @@ export default function App() {
     [showToast],
   );
 
-  const handleToggleAgendaDone = useCallback((agendaId: string) => {
-    setAgendas((prev) =>
-      prev.map((a) => (a.id === agendaId ? { ...a, done: !a.done } : a)),
-    );
-  }, []);
+  const handleToggleAgendaDone = useCallback(
+    (agendaId: string) => {
+      const target = agendas.find((a) => a.id === agendaId);
+      setAgendas((prev) =>
+        prev.map((a) => (a.id === agendaId ? { ...a, done: !a.done } : a)),
+      );
+      if (target) {
+        showToast(
+          target.done
+            ? `Agenda "${target.title}" dibuka kembali.`
+            : `Agenda "${target.title}" ditandai selesai.`,
+          target.done ? 'info' : 'success',
+        );
+      }
+    },
+    [agendas, showToast],
+  );
 
   const handleDeleteAgenda = useCallback(
     (agendaId: string) => {
@@ -437,7 +468,17 @@ export default function App() {
         });
         if (!res.ok) {
           showToast(`Stok diubah lokal, gagal kirim ke Sheets: ${res.error}`, 'error');
+        } else {
+          showToast(
+            `Stok ${target.name} ${actualDelta > 0 ? `+${actualDelta}` : actualDelta} (sisa ${after}) tersimpan ke Sheets.`,
+            'success',
+          );
         }
+      } else {
+        showToast(
+          `Stok ${target.name} ${actualDelta > 0 ? `+${actualDelta}` : actualDelta} (sisa ${after}).`,
+          'success',
+        );
       }
     },
     [products, hasValidUrl, settings.appsScriptUrl, showToast],
@@ -676,7 +717,8 @@ export default function App() {
       csv,
       'text/csv;charset=utf-8',
     );
-  }, [transactions]);
+    showToast(`${transactions.length} transaksi berhasil diekspor ke CSV.`, 'success');
+  }, [transactions, showToast]);
 
   async function handleBannerInstallClick() {
     if (!pwa.isInstalled && pwa.isInstallable) {
@@ -812,6 +854,7 @@ export default function App() {
             products={products}
             dailyTarget={settings.dailyTarget}
             onGoToKasir={() => setView('kasir')}
+            onNotify={showToast}
           />
         )}
 
@@ -865,7 +908,8 @@ export default function App() {
             onUpdateProductImage={handleUpdateProductImage}
             requestedTab={settingsTabRequest?.tab}
             requestedTabKey={settingsTabRequest?.key}
-            onSavedToast={(msg) => showToast(msg)}
+            onSavedToast={(msg) => showToast(msg, 'success')}
+            onNotify={showToast}
           />
         )}
       </main>
@@ -945,18 +989,36 @@ export default function App() {
         }}
       />
 
-      {/* Lightweight Toast */}
+      {/* Action Feedback Toast */}
       {toast && (
         <div
+          key={toast.id}
           role="status"
           aria-live="polite"
-          className={`fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-lg transition-opacity ${
+          className={`toast-in fixed left-1/2 top-[70px] z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
             toast.tone === 'error'
               ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
-              : 'border-[#101828]/10 bg-[#101828] text-white'
+              : toast.tone === 'success'
+              ? 'border-[#99F6E4] bg-[#0F766E] text-white'
+              : 'border-[#101828]/15 bg-[#101828] text-white'
           }`}
         >
-          {toast.text}
+          {toast.tone === 'error' ? (
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : toast.tone === 'success' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#CCFBF1]" aria-hidden="true" />
+          ) : (
+            <Info className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+          )}
+          <span className="leading-snug">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Tutup notifikasi"
+            className="ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-80 transition-opacity hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
     </div>

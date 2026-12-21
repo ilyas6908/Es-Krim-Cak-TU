@@ -8,6 +8,7 @@ interface LaporanViewProps {
   products: Product[];
   dailyTarget: number;
   onGoToKasir: () => void;
+  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 function getCurrentMonthKey(): string {
@@ -53,6 +54,7 @@ export function LaporanView({
   products,
   dailyTarget,
   onGoToKasir,
+  onNotify,
 }: LaporanViewProps) {
   const todayKey = getTodayKey();
   const [periodMode, setPeriodMode] = useState<'harian' | 'bulanan'>('harian');
@@ -266,6 +268,10 @@ export function LaporanView({
       `laporan-${periodMode}-caktu-${label}.csv`,
       csv,
       'text/csv;charset=utf-8',
+    );
+    onNotify?.(
+      `Laporan ${periodMode === 'harian' ? 'harian' : 'bulanan'} berhasil diekspor ke CSV.`,
+      'success',
     );
   }
 

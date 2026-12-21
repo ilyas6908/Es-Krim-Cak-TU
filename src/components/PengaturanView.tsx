@@ -35,6 +35,7 @@ interface PengaturanViewProps {
   requestedTab?: SettingsTab;
   requestedTabKey?: number;
   onSavedToast?: (msg: string) => void;
+  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export type SettingsTab = 'perangkat' | 'lokasi' | 'foto' | 'saran' | 'sheets';
@@ -73,6 +74,7 @@ export function PengaturanView({
   requestedTab,
   requestedTabKey,
   onSavedToast,
+  onNotify,
 }: PengaturanViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(requestedTab || 'perangkat');
   const [targetDraft, setTargetDraft] = useState(String(settings.dailyTarget || 500000));
@@ -167,6 +169,7 @@ export function PengaturanView({
     onSaveSettings({ ...settings, dailyTarget: val });
     setTargetDraft(String(val));
     setSavedNotice(true);
+    onNotify?.(`Target omzet harian disimpan (${formatRupiah(val)}).`, 'success');
     window.setTimeout(() => setSavedNotice(false), 2000);
   }
 
@@ -290,7 +293,10 @@ export function PengaturanView({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => onSaveSettings({ ...settings, density: opt.id })}
+                      onClick={() => {
+                        onSaveSettings({ ...settings, density: opt.id });
+                        onNotify?.(`Kepadatan layar diubah ke ${opt.label}.`, 'success');
+                      }}
                       className={`rounded-xl border px-3.5 py-3 text-left transition-colors cursor-pointer ${
                         active
                           ? 'border-[#0F766E] bg-[#F0FDFA]'
@@ -312,7 +318,10 @@ export function PengaturanView({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => onSaveSettings({ ...settings, cardSize: opt.id })}
+                    onClick={() => {
+                      onSaveSettings({ ...settings, cardSize: opt.id });
+                      onNotify?.(`Ukuran kartu menu diubah ke ${opt.label}.`, 'success');
+                    }}
                     className={`min-h-[38px] rounded-md px-4 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       settings.cardSize === opt.id
                         ? 'bg-white text-[#101828] shadow-xs'
@@ -336,7 +345,15 @@ export function PengaturanView({
                 <input
                   type="checkbox"
                   checked={settings.soundFeedback}
-                  onChange={(e) => onSaveSettings({ ...settings, soundFeedback: e.target.checked })}
+                  onChange={(e) => {
+                    onSaveSettings({ ...settings, soundFeedback: e.target.checked });
+                    onNotify?.(
+                      e.target.checked
+                        ? 'Efek suara sentuhan kasir diaktifkan.'
+                        : 'Efek suara sentuhan kasir dinonaktifkan.',
+                      e.target.checked ? 'success' : 'info',
+                    );
+                  }}
                   className="h-5 w-5 rounded accent-[#0F766E]"
                 />
               </label>
@@ -351,9 +368,15 @@ export function PengaturanView({
                 <input
                   type="checkbox"
                   checked={settings.autoPrintReceipt}
-                  onChange={(e) =>
-                    onSaveSettings({ ...settings, autoPrintReceipt: e.target.checked })
-                  }
+                  onChange={(e) => {
+                    onSaveSettings({ ...settings, autoPrintReceipt: e.target.checked });
+                    onNotify?.(
+                      e.target.checked
+                        ? 'Cetak struk otomatis diaktifkan.'
+                        : 'Cetak struk otomatis dinonaktifkan.',
+                      e.target.checked ? 'success' : 'info',
+                    );
+                  }}
                   className="h-5 w-5 rounded accent-[#0F766E]"
                 />
               </label>
@@ -548,6 +571,7 @@ export function PengaturanView({
             onPullFromSheets={onPullFromSheets}
             onPushProductsToSheets={onPushProductsToSheets}
             onSyncPendingQueue={onSyncPendingQueue}
+            onNotify={onNotify}
           />
         </div>
       )}

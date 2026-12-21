@@ -15,6 +15,7 @@ interface SheetsViewProps {
   onPullFromSheets: () => Promise<void>;
   onPushProductsToSheets: () => Promise<void>;
   onSyncPendingQueue: () => Promise<void>;
+  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export function SheetsView({
@@ -27,6 +28,7 @@ export function SheetsView({
   onPullFromSheets,
   onPushProductsToSheets,
   onSyncPendingQueue,
+  onNotify,
 }: SheetsViewProps) {
   const [urlDraft, setUrlDraft] = useState(settings.appsScriptUrl);
   const [storeName, setStoreName] = useState(settings.storeName);
@@ -62,10 +64,12 @@ export function SheetsView({
     });
 
     if (!cleanedUrl) {
+      const msg = 'Pengaturan toko disimpan. URL Apps Script kosong (mode penyimpanan lokal).';
       setTestResult({
         ok: true,
-        message: 'Pengaturan toko disimpan. URL Apps Script kosong (mode penyimpanan lokal).',
+        message: msg,
       });
+      onNotify?.('Pengaturan toko & struk berhasil disimpan (mode lokal).', 'success');
       return;
     }
 
@@ -80,22 +84,28 @@ export function SheetsView({
         ok: true,
         message: `Terhubung ke "${res.store}". Sheet ditemukan: ${sheetList}.`,
       });
+      onNotify?.(`Pengaturan disimpan & terhubung ke "${res.store}".`, 'success');
     } else {
+      const errMsg = res.error || 'Gagal terhubung ke Google Sheets.';
       setTestResult({
         ok: false,
-        message: res.error || 'Gagal terhubung ke Google Sheets.',
+        message: errMsg,
       });
+      onNotify?.(`Pengaturan disimpan lokal, tetapi koneksi gagal: ${errMsg}`, 'error');
     }
   }
 
   async function handleCopy(target: 'setup' | 'code') {
     const content = target === 'setup' ? SETUP_GS_CODE : CODE_GS_CODE;
+    const filename = target === 'setup' ? 'setup.gs' : 'code.gs';
     try {
       await navigator.clipboard.writeText(content);
       setCopiedFile(target);
+      onNotify?.(`Kode ${filename} berhasil disalin.`, 'success');
       window.setTimeout(() => setCopiedFile(null), 2000);
     } catch {
-      downloadTextFile(target === 'setup' ? 'setup.gs' : 'code.gs', content);
+      downloadTextFile(filename, content);
+      onNotify?.(`File ${filename} berhasil diunduh.`, 'success');
     }
   }
 
@@ -348,7 +358,10 @@ export function SheetsView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => downloadTextFile(activeFilename, activeCode)}
+                  onClick={() => {
+                    downloadTextFile(activeFilename, activeCode);
+                    onNotify?.(`File ${activeFilename} berhasil diunduh.`, 'success');
+                  }}
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#101828] px-3 text-xs font-semibold text-white hover:bg-[#1D2939] whitespace-nowrap cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
