@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,10 +8,12 @@ import {
   PlusCircle,
   RotateCcw,
   Sparkles,
+  X,
 } from 'lucide-react';
 
 interface OnboardingTourWidgetProps {
   onComplete?: () => void;
+  onClose?: () => void;
 }
 
 const TOUR_STEPS = [
@@ -44,7 +46,7 @@ const TOUR_STEPS = [
   },
 ] as const;
 
-export function OnboardingTourWidget({ onComplete }: OnboardingTourWidgetProps) {
+export function OnboardingTourWidget({ onComplete, onClose }: OnboardingTourWidgetProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [completed, setCompleted] = useState(false);
 
@@ -73,19 +75,31 @@ export function OnboardingTourWidget({ onComplete }: OnboardingTourWidgetProps) 
 
   return (
     <section
-      className="mb-5 overflow-hidden rounded-2xl border border-[#1E293B] bg-[#0B1220] p-4 text-white sm:p-5"
+      className="overflow-hidden rounded-2xl border border-[#1E293B] bg-[#0B1220] p-4 text-white shadow-2xl sm:p-5"
       aria-label="Tur Panduan Fitur Pemula Interaktif"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-white/10">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-white/10">
+        <div className="flex items-center gap-2 min-w-0">
           <Sparkles className="h-4 w-4 text-[#34D399] shrink-0" aria-hidden="true" />
-          <h2 className="font-display text-sm font-bold tracking-tight text-white sm:text-base">
+          <h2 className="font-display text-sm font-bold tracking-tight text-white truncate sm:text-base">
             Tur Panduan Fitur Pemula
           </h2>
         </div>
-        <span className="font-mono text-[11px] font-medium text-[#6EE7B7] tabular-nums">
-          {completed ? 'Selesai' : `Langkah ${stepIndex + 1} dari ${TOUR_STEPS.length}`}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-mono text-[11px] font-medium text-[#6EE7B7] tabular-nums">
+            {completed ? 'Selesai' : `Langkah ${stepIndex + 1} dari ${TOUR_STEPS.length}`}
+          </span>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup tur panduan"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 3 Simulated Toolbar Buttons */}
@@ -131,14 +145,25 @@ export function OnboardingTourWidget({ onComplete }: OnboardingTourWidgetProps) 
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleRestart}
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#34D399]/40 bg-white/10 px-3.5 text-xs font-semibold text-[#ECFDF5] transition-colors hover:bg-white/15 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Mulai Ulang Tur</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#34D399]/40 bg-white/10 px-3 text-xs font-semibold text-[#ECFDF5] transition-colors hover:bg-white/15 whitespace-nowrap cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ulangi</span>
+            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#10B981] px-4 text-xs font-semibold text-[#052E2B] transition-colors hover:bg-[#34D399] whitespace-nowrap cursor-pointer"
+              >
+                Tutup
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="relative mt-4">
@@ -196,5 +221,40 @@ export function OnboardingTourWidget({ onComplete }: OnboardingTourWidgetProps) 
         </div>
       )}
     </section>
+  );
+}
+
+interface OnboardingTourModalProps {
+  open: boolean;
+  onClose: () => void;
+  onComplete?: () => void;
+}
+
+export function OnboardingTourModal({ open, onClose, onComplete }: OnboardingTourModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tur Panduan Fitur Pemula"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg">
+        <OnboardingTourWidget onComplete={onComplete} onClose={onClose} />
+      </div>
+    </div>
   );
 }

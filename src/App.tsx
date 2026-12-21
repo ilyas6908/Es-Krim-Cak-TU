@@ -10,6 +10,7 @@ import {
   MapPin,
   ReceiptText,
   Settings,
+  Sparkles,
   Store,
   X,
 } from 'lucide-react';
@@ -54,6 +55,7 @@ import { OfflineBanner } from './components/OfflineBanner';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { StoreMapModal } from './components/StoreMapModal';
 import { OwnerLoginView } from './components/OwnerLoginView';
+import { OnboardingTourModal } from './components/OnboardingTourWidget';
 import { loadOwnerSession, saveOwnerSession } from './lib/ownerAuth';
 
 const STORAGE_KEYS = {
@@ -141,6 +143,7 @@ export default function App() {
   const [isSyncBusy, setIsSyncBusy] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [storeMapOpen, setStoreMapOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{ tab: SettingsTab; key: number } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => loadOwnerSession());
@@ -790,16 +793,16 @@ export default function App() {
         </div>
       )}
 
-      {/* Strict 3-Zone Top Bar Contract */}
+      {/* Top Bar: 2 neat rows on mobile, single 3-zone row on desktop */}
       <header className="no-print sticky top-0 z-40 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 sm:gap-8 px-4 sm:h-16 sm:px-6">
-          {/* Zone 1: Linear Magic Border wrapping store name + Lokasi */}
-          <div className="magic-border shrink-0">
-            <div className="magic-border-inner flex min-w-0 items-center gap-1.5 px-2.5 py-1 sm:gap-2 sm:px-3">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-3 py-2 sm:px-4 md:h-16 md:flex-row md:items-center md:justify-between md:gap-2 md:py-0 lg:gap-4 lg:px-6">
+          {/* Bar 1 (Mobile) / Zone 1 (Desktop): Linear Magic Border wrapping store name + Lokasi */}
+          <div className="magic-border w-full md:w-auto md:shrink-0">
+            <div className="magic-border-inner flex min-w-0 items-center justify-between gap-2 px-3 py-1.5 md:justify-start md:px-2.5 md:py-1 lg:px-3">
               <button
                 type="button"
                 onClick={() => setView('kasir')}
-                className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap truncate max-w-[138px] sm:max-w-none sm:text-lg cursor-pointer"
+                className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap truncate md:text-[15px] lg:text-lg cursor-pointer"
               >
                 {settings.storeName}
               </button>
@@ -808,18 +811,18 @@ export default function App() {
                 onClick={() => setStoreMapOpen(true)}
                 title={`Lokasi: ${settings.address || 'Atur alamat toko'}`}
                 aria-label={`Lihat peta lokasi ${settings.storeName}`}
-                className="inline-flex min-h-[30px] min-w-[30px] items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2 text-xs font-medium text-[#CCFBF1] transition-colors hover:border-[#34D399]/60 hover:bg-[#10B981]/20 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[30px] min-w-[30px] items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-[#CCFBF1] transition-colors hover:border-[#34D399]/60 hover:bg-[#10B981]/20 hover:text-white whitespace-nowrap shrink-0 md:px-2 lg:px-2.5 cursor-pointer"
               >
                 <MapPin className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
-                <span className="hidden sm:inline">Lokasi</span>
+                <span>Lokasi</span>
               </button>
             </div>
           </div>
 
-          {/* Zone 2: Linear Magic Border wrapping Kasir s.d. Riwayat */}
+          {/* Zone 2 (Desktop): Linear Magic Border wrapping Kasir s.d. Riwayat */}
           <div className="magic-border magic-border-nav hidden md:block">
             <nav
-              className="magic-border-inner flex items-center gap-1 px-2 py-1 lg:gap-2 lg:px-2.5"
+              className="magic-border-inner flex items-center gap-0.5 px-1.5 py-1 lg:gap-2 lg:px-2.5"
               aria-label="Navigasi utama"
             >
               {NAV_ITEMS.map((item) => {
@@ -830,7 +833,7 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => setView(item.id)}
-                    className={`relative inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 lg:px-3 lg:text-sm cursor-pointer ${
+                    className={`relative inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 lg:px-3 lg:text-sm cursor-pointer ${
                       active
                         ? 'bg-[#10B981]/20 text-[#6EE7B7]'
                         : 'text-[#CBD5E1] hover:bg-white/10 hover:text-white'
@@ -846,12 +849,22 @@ export default function App() {
             </nav>
           </div>
 
-          {/* Zone 3: 1 primary contextual action */}
-          <div className="flex items-center shrink-0">
+          {/* Bar 2 (Mobile) / Zone 3 (Desktop): Panduan button before Pengaturan */}
+          <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-1.5 md:shrink-0 lg:gap-2">
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              title="Buka Tur Panduan Fitur Pemula"
+              aria-label="Buka Tur Panduan Fitur Pemula"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#10B981]/40 bg-[#0B1220] px-2.5 text-xs font-semibold text-[#6EE7B7] transition-colors hover:border-[#34D399] hover:bg-[#0F2924] hover:text-white whitespace-nowrap shrink-0 lg:px-3 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
+              <span>Panduan</span>
+            </button>
             <button
               type="button"
               onClick={() => setView('pengaturan')}
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 lg:px-3.5 cursor-pointer ${
                 view === 'pengaturan'
                   ? 'bg-[#101828] text-white'
                   : 'bg-[#0F766E] text-white hover:bg-[#0D655E]'
@@ -893,7 +906,6 @@ export default function App() {
             onOpenLaporan={() => setView('laporan')}
             onOpenStok={() => setView('stok')}
             onOpenMap={() => setStoreMapOpen(true)}
-            onNotify={showToast}
           />
         )}
 
@@ -1055,6 +1067,13 @@ export default function App() {
         }}
       />
 
+      {/* Interactive Onboarding Tour Modal */}
+      <OnboardingTourModal
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onComplete={() => showToast('Tur panduan fitur pemula selesai!', 'success')}
+      />
+
       {/* Offline Mode Indicator */}
       <OfflineBanner />
 
@@ -1078,7 +1097,7 @@ export default function App() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className={`no-print toast-in fixed left-1/2 top-[70px] z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
+          className={`no-print toast-in fixed left-1/2 top-[110px] md:top-[70px] z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
             toast.tone === 'error'
               ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
               : toast.tone === 'success'

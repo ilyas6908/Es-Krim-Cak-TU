@@ -14,7 +14,6 @@ import { ProductVisual } from './ProductVisual';
 import { CartPanel } from './CartPanel';
 import { HeroTypingBanner } from './HeroTypingBanner';
 import { QuickStatsStrip } from './QuickStatsStrip';
-import { OnboardingTourWidget } from './OnboardingTourWidget';
 import { Transaction } from '../types/pos';
 
 interface KasirViewProps {
@@ -46,7 +45,6 @@ interface KasirViewProps {
   onOpenLaporan: () => void;
   onOpenStok: () => void;
   onOpenMap: () => void;
-  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export function KasirView({
@@ -69,7 +67,6 @@ export function KasirView({
   onOpenLaporan,
   onOpenStok,
   onOpenMap,
-  onNotify,
 }: KasirViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | ProductCategory>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -140,9 +137,6 @@ export function KasirView({
             transactions={transactions}
             onOpenStok={onOpenStok}
             onOpenLaporan={onOpenLaporan}
-          />
-          <OnboardingTourWidget
-            onComplete={() => onNotify?.('Tur panduan fitur pemula selesai!', 'success')}
           />
           {/* Search & Category Toolbar */}
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
