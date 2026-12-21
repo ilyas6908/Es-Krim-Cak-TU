@@ -102,4 +102,7 @@ export interface StoreSettings {
   soundFeedback: boolean;
   autoPrintReceipt: boolean;
   dailyTarget: number;
+  ownerLockEnabled?: boolean;
+  ownerPinHash?: string;
+  ownerPinIsDefault?: boolean;
 }

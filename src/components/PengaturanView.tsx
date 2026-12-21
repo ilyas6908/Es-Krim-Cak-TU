@@ -13,6 +13,7 @@ import { formatRupiah, getDateKey, getTodayKey } from '../lib/format';
 import { SheetsView } from './SheetsView';
 import { ProductPhotoManager } from './ProductPhotoManager';
 import { StoreLocationManager } from './StoreLocationManager';
+import { OwnerSecurityManager } from './OwnerSecurityManager';
 
 interface PengaturanViewProps {
   settings: StoreSettings;
@@ -36,9 +37,10 @@ interface PengaturanViewProps {
   requestedTabKey?: number;
   onSavedToast?: (msg: string) => void;
   onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  onLockOwner: () => void;
 }
 
-export type SettingsTab = 'perangkat' | 'lokasi' | 'foto' | 'saran' | 'sheets';
+export type SettingsTab = 'perangkat' | 'lokasi' | 'foto' | 'keamanan' | 'saran' | 'sheets';
 
 const DENSITY_OPTIONS: { id: LayoutDensity; label: string; desc: string }[] = [
   { id: 'auto', label: 'Otomatis', desc: 'Menyesuaikan lebar layar HP, tablet, atau PC.' },
@@ -75,6 +77,7 @@ export function PengaturanView({
   requestedTabKey,
   onSavedToast,
   onNotify,
+  onLockOwner,
 }: PengaturanViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(requestedTab || 'perangkat');
   const [targetDraft, setTargetDraft] = useState(String(settings.dailyTarget || 500000));
@@ -191,6 +194,7 @@ export function PengaturanView({
               { id: 'perangkat', label: 'Perangkat & Tampilan' },
               { id: 'lokasi', label: 'Lokasi Toko' },
               { id: 'foto', label: 'Foto Produk' },
+              { id: 'keamanan', label: 'Keamanan' },
               { id: 'saran', label: 'Saran' },
               { id: 'sheets', label: 'Sheets & Struk' },
             ] as const
@@ -420,6 +424,15 @@ export function PengaturanView({
         <ProductPhotoManager
           products={products}
           onUpdateProductImage={onUpdateProductImage}
+        />
+      )}
+
+      {activeTab === 'keamanan' && (
+        <OwnerSecurityManager
+          settings={settings}
+          onSaveSettings={onSaveSettings}
+          onLockOwner={onLockOwner}
+          onNotify={onNotify}
         />
       )}
 

@@ -20,6 +20,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   soundFeedback: false,
   autoPrintReceipt: false,
   dailyTarget: 500000,
+  ownerLockEnabled: true,
+  ownerPinIsDefault: true,
 };
 
 export const DEFAULT_PRODUCTS: Product[] = [

@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Info,
+  Lock,
   MapPin,
   ReceiptText,
   Settings,
@@ -46,6 +47,8 @@ import { PWAInstallModal } from './components/PWAInstallModal';
 import { OfflineBanner } from './components/OfflineBanner';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { StoreMapModal } from './components/StoreMapModal';
+import { OwnerLoginView } from './components/OwnerLoginView';
+import { loadOwnerSession, saveOwnerSession } from './lib/ownerAuth';
 
 const STORAGE_KEYS = {
   products: 'caktu_pos_products_v1',
@@ -128,6 +131,7 @@ export default function App() {
   const [storeMapOpen, setStoreMapOpen] = useState(false);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{ tab: SettingsTab; key: number } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => loadOwnerSession());
   const [waOpen, setWaOpen] = useState(false);
   const [waActiveAgenda, setWaActiveAgenda] = useState<AgendaItem | null>(null);
   const [toast, setToast] = useState<{
@@ -731,6 +735,30 @@ export default function App() {
     setInstallModalOpen(true);
   }
 
+  const ownerLockEnabled = settings.ownerLockEnabled !== false;
+  const isOwnerAuthenticated = !ownerLockEnabled || ownerUnlocked;
+  const protectedLabels: Partial<Record<AppView, string>> = {
+    stok: 'Stok',
+    laporan: 'Laporan',
+    riwayat: 'Riwayat',
+    pengaturan: 'Pengaturan',
+  };
+  const activeProtectedLabel = protectedLabels[view] || null;
+  const shouldShowOwnerLogin = Boolean(activeProtectedLabel && !isOwnerAuthenticated);
+
+  const handleOwnerLoginSuccess = useCallback(() => {
+    saveOwnerSession(true);
+    setOwnerUnlocked(true);
+    showToast('Berhasil masuk sebagai Pemilik Toko.', 'success');
+  }, [showToast]);
+
+  const handleLockOwner = useCallback(() => {
+    saveOwnerSession(false);
+    setOwnerUnlocked(false);
+    setView('kasir');
+    showToast('Mode pemilik dikunci. Masukkan PIN untuk membuka kembali.', 'info');
+  }, [showToast]);
+
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828]">
       {gmpQuotaExceeded && (
@@ -778,16 +806,20 @@ export default function App() {
           <nav className="hidden items-center gap-6 md:flex" aria-label="Navigasi utama">
             {NAV_ITEMS.map((item) => {
               const active = view === item.id;
+              const isLockedItem = Boolean(protectedLabels[item.id] && !isOwnerAuthenticated);
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setView(item.id)}
-                  className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative inline-flex items-center gap-1 py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active ? 'text-[#0F766E]' : 'text-[#475467] hover:text-[#101828]'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {isLockedItem && (
+                    <Lock className="h-3 w-3 text-[#98A2B3]" aria-label="Terkunci PIN pemilik" />
+                  )}
                   {active && (
                     <span className="absolute -bottom-[21px] left-0 right-0 h-0.5 bg-[#0F766E]" />
                   )}
@@ -807,8 +839,14 @@ export default function App() {
                   : 'bg-[#0F766E] text-white hover:bg-[#0D655E]'
               }`}
             >
-              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Pengaturan{pendingCount > 0 ? ` (${pendingCount})` : ''}</span>
+              {!isOwnerAuthenticated ? (
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {!isOwnerAuthenticated ? 'Pemilik' : `Pengaturan${pendingCount > 0 ? ` (${pendingCount})` : ''}`}
+              </span>
             </button>
           </div>
         </div>
@@ -838,24 +876,83 @@ export default function App() {
           />
         )}
 
-        {view === 'stok' && (
-          <StokView
-            products={products}
-            stockLogs={stockLogs}
-            onAdjustStock={(id, delta, note) => void handleAdjustStock(id, delta, note)}
-            onSaveProduct={(prod, isNew) => void handleSaveProduct(prod, isNew)}
-            onDeleteProduct={(id) => void handleDeleteProduct(id)}
+        {shouldShowOwnerLogin && activeProtectedLabel ? (
+          <OwnerLoginView
+            storeName={settings.storeName}
+            targetLabel={activeProtectedLabel}
+            storedPinHash={settings.ownerPinHash}
+            isDefaultPin={settings.ownerPinIsDefault !== false || !settings.ownerPinHash}
+            onSuccess={handleOwnerLoginSuccess}
+            onBackToKasir={() => setView('kasir')}
           />
-        )}
+        ) : (
+          <>
+            {view === 'stok' && (
+              <StokView
+                products={products}
+                stockLogs={stockLogs}
+                onAdjustStock={(id, delta, note) => void handleAdjustStock(id, delta, note)}
+                onSaveProduct={(prod, isNew) => void handleSaveProduct(prod, isNew)}
+                onDeleteProduct={(id) => void handleDeleteProduct(id)}
+              />
+            )}
 
-        {view === 'laporan' && (
-          <LaporanView
-            transactions={transactions}
-            products={products}
-            dailyTarget={settings.dailyTarget}
-            onGoToKasir={() => setView('kasir')}
-            onNotify={showToast}
-          />
+            {view === 'laporan' && (
+              <LaporanView
+                transactions={transactions}
+                products={products}
+                dailyTarget={settings.dailyTarget}
+                onGoToKasir={() => setView('kasir')}
+                onNotify={showToast}
+              />
+            )}
+
+            {view === 'riwayat' && (
+              <RiwayatView
+                transactions={transactions}
+                hasAppsScriptUrl={hasValidUrl}
+                isSyncingQueue={isSyncBusy}
+                onShowReceipt={(trx) => {
+                  setCelebrateReceipt(trx.status === 'Selesai');
+                  setActiveReceipt(trx);
+                }}
+                onVoidTransaction={(id) => void handleVoidTransaction(id)}
+                onSyncPendingQueue={() => void handleSyncPendingQueue()}
+                onExportCsv={handleExportCsv}
+              />
+            )}
+
+            {view === 'pengaturan' && (
+              <PengaturanView
+                settings={settings}
+                products={products}
+                transactions={transactions}
+                pendingCount={pendingCount}
+                isSyncBusy={isSyncBusy}
+                platform={pwa.platform}
+                platformLabel={pwa.platformLabel}
+                isInstallable={pwa.isInstallable}
+                isInstalled={pwa.isInstalled}
+                onInstallApp={() => {
+                  void pwa.install().then((ok) => {
+                    if (ok) showToast('Es Krim Cak TU berhasil dipasang di perangkat ini.');
+                  });
+                }}
+                onOpenInstallGuide={() => setInstallModalOpen(true)}
+                onSaveSettings={(next) => setSettings(next)}
+                onPullFromSheets={handlePullFromSheets}
+                onPushProductsToSheets={handlePushProductsToSheets}
+                onSyncPendingQueue={handleSyncPendingQueue}
+                onGoToStok={() => setView('stok')}
+                onUpdateProductImage={handleUpdateProductImage}
+                requestedTab={settingsTabRequest?.tab}
+                requestedTabKey={settingsTabRequest?.key}
+                onSavedToast={(msg) => showToast(msg, 'success')}
+                onNotify={showToast}
+                onLockOwner={handleLockOwner}
+              />
+            )}
+          </>
         )}
 
         {view === 'agenda' && (
@@ -865,51 +962,6 @@ export default function App() {
             onToggleDone={handleToggleAgendaDone}
             onDeleteAgenda={handleDeleteAgenda}
             onSendAgendaToWhatsApp={handleSendAgendaToWhatsApp}
-          />
-        )}
-
-        {view === 'riwayat' && (
-          <RiwayatView
-            transactions={transactions}
-            hasAppsScriptUrl={hasValidUrl}
-            isSyncingQueue={isSyncBusy}
-            onShowReceipt={(trx) => {
-              setCelebrateReceipt(trx.status === 'Selesai');
-              setActiveReceipt(trx);
-            }}
-            onVoidTransaction={(id) => void handleVoidTransaction(id)}
-            onSyncPendingQueue={() => void handleSyncPendingQueue()}
-            onExportCsv={handleExportCsv}
-          />
-        )}
-
-        {view === 'pengaturan' && (
-          <PengaturanView
-            settings={settings}
-            products={products}
-            transactions={transactions}
-            pendingCount={pendingCount}
-            isSyncBusy={isSyncBusy}
-            platform={pwa.platform}
-            platformLabel={pwa.platformLabel}
-            isInstallable={pwa.isInstallable}
-            isInstalled={pwa.isInstalled}
-            onInstallApp={() => {
-              void pwa.install().then((ok) => {
-                if (ok) showToast('Es Krim Cak TU berhasil dipasang di perangkat ini.');
-              });
-            }}
-            onOpenInstallGuide={() => setInstallModalOpen(true)}
-            onSaveSettings={(next) => setSettings(next)}
-            onPullFromSheets={handlePullFromSheets}
-            onPushProductsToSheets={handlePushProductsToSheets}
-            onSyncPendingQueue={handleSyncPendingQueue}
-            onGoToStok={() => setView('stok')}
-            onUpdateProductImage={handleUpdateProductImage}
-            requestedTab={settingsTabRequest?.tab}
-            requestedTabKey={settingsTabRequest?.key}
-            onSavedToast={(msg) => showToast(msg, 'success')}
-            onNotify={showToast}
           />
         )}
       </main>
