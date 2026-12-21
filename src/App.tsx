@@ -89,7 +89,7 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>(() =>
     loadJson<Product[]>(STORAGE_KEYS.products, DEFAULT_PRODUCTS).map((p) => ({
       ...p,
-      image: p.image || DEFAULT_IMAGE_BY_ID[p.id],
+      image: p.image !== undefined ? p.image : DEFAULT_IMAGE_BY_ID[p.id],
     })),
   );
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
@@ -451,6 +451,25 @@ export default function App() {
     [hasValidUrl, settings.appsScriptUrl, showToast],
   );
 
+  const handleUpdateProductImage = useCallback(
+    (productId: string, nextImage: string | undefined) => {
+      const nowIso = new Date().toISOString();
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId ? { ...p, image: nextImage, updatedAt: nowIso } : p,
+        ),
+      );
+      if (nextImage === '') {
+        showToast('Foto produk dihapus.');
+      } else if (nextImage === undefined) {
+        showToast('Foto produk dikembalikan ke bawaan.');
+      } else {
+        showToast('Foto produk berhasil diperbarui.');
+      }
+    },
+    [showToast],
+  );
+
   const handleDeleteProduct = useCallback(
     async (productId: string) => {
       setProducts((prev) => prev.filter((p) => p.id !== productId));
@@ -568,13 +587,20 @@ export default function App() {
       return;
     }
     if (res.products && res.products.length > 0) {
-      setProducts(
-        res.products.map((p) => ({
-          ...p,
-          image: DEFAULT_IMAGE_BY_ID[p.id],
-          accentBg: DEFAULT_PRODUCTS.find((dp) => dp.id === p.id)?.accentBg || '#EEF0F3',
-        })),
-      );
+      setProducts((prev) => {
+        const localById = new Map<string, Product>(prev.map((lp) => [lp.id, lp]));
+        return res.products!.map((p) => {
+          const local = localById.get(p.id);
+          return {
+            ...p,
+            image: local?.image !== undefined ? local.image : DEFAULT_IMAGE_BY_ID[p.id],
+            accentBg:
+              local?.accentBg ||
+              DEFAULT_PRODUCTS.find((dp) => dp.id === p.id)?.accentBg ||
+              '#EEF0F3',
+          };
+        });
+      });
     }
     if (res.transactions) {
       setTransactions((prev) => {
@@ -795,6 +821,7 @@ export default function App() {
             onPushProductsToSheets={handlePushProductsToSheets}
             onSyncPendingQueue={handleSyncPendingQueue}
             onGoToStok={() => setView('stok')}
+            onUpdateProductImage={handleUpdateProductImage}
           />
         )}
       </main>

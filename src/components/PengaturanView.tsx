@@ -11,6 +11,7 @@ import { CardSize, LayoutDensity, Product, StoreSettings, Transaction } from '..
 import { DevicePlatform } from '../hooks/usePWAInstall';
 import { formatRupiah, getDateKey, getTodayKey } from '../lib/format';
 import { SheetsView } from './SheetsView';
+import { ProductPhotoManager } from './ProductPhotoManager';
 
 interface PengaturanViewProps {
   settings: StoreSettings;
@@ -29,9 +30,10 @@ interface PengaturanViewProps {
   onPushProductsToSheets: () => Promise<void>;
   onSyncPendingQueue: () => Promise<void>;
   onGoToStok: () => void;
+  onUpdateProductImage: (productId: string, nextImage: string | undefined) => void;
 }
 
-type SettingsTab = 'perangkat' | 'saran' | 'sheets';
+type SettingsTab = 'perangkat' | 'foto' | 'saran' | 'sheets';
 
 const DENSITY_OPTIONS: { id: LayoutDensity; label: string; desc: string }[] = [
   { id: 'auto', label: 'Otomatis', desc: 'Menyesuaikan lebar layar HP, tablet, atau PC.' },
@@ -63,6 +65,7 @@ export function PengaturanView({
   onPushProductsToSheets,
   onSyncPendingQueue,
   onGoToStok,
+  onUpdateProductImage,
 }: PengaturanViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('perangkat');
   const [targetDraft, setTargetDraft] = useState(String(settings.dailyTarget || 500000));
@@ -170,6 +173,7 @@ export function PengaturanView({
           {(
             [
               { id: 'perangkat', label: 'Perangkat & Tampilan' },
+              { id: 'foto', label: 'Foto Produk' },
               { id: 'saran', label: 'Saran' },
               { id: 'sheets', label: 'Sheets & Struk' },
             ] as const
@@ -365,6 +369,13 @@ export function PengaturanView({
             </div>
           </section>
         </div>
+      )}
+
+      {activeTab === 'foto' && (
+        <ProductPhotoManager
+          products={products}
+          onUpdateProductImage={onUpdateProductImage}
+        />
       )}
 
       {activeTab === 'saran' && (

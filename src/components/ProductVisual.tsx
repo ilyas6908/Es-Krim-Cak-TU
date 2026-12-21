@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Coffee, Cookie, CupSoda, IceCreamCone, Package } from 'lucide-react';
 import { Product } from '../types/pos';
 import { DEFAULT_IMAGE_BY_ID } from '../data/defaultProducts';
@@ -25,8 +25,13 @@ function getCategoryFallbackIcon(category: Product['category']) {
 }
 
 export function ProductVisual({ product, className = '' }: ProductVisualProps) {
+  const src = product.image !== undefined ? product.image : DEFAULT_IMAGE_BY_ID[product.id];
   const [imgFailed, setImgFailed] = useState(false);
-  const src = product.image || DEFAULT_IMAGE_BY_ID[product.id];
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
+
   const Icon = getCategoryFallbackIcon(product.category);
 
   if (src && !imgFailed) {
