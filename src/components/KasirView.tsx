@@ -14,11 +14,12 @@ import { ProductVisual } from './ProductVisual';
 import { CartPanel } from './CartPanel';
 import { HeroTypingBanner } from './HeroTypingBanner';
 import { QuickStatsStrip } from './QuickStatsStrip';
-import { Transaction } from '../types/pos';
+import { StoreSettings, Transaction } from '../types/pos';
 
 interface KasirViewProps {
   products: Product[];
   transactions: Transaction[];
+  settings: StoreSettings;
   cart: CartItem[];
   onAddToCart: (product: Product) => void;
   onUpdateQty: (productId: string, delta: number) => void;
@@ -45,11 +46,14 @@ interface KasirViewProps {
   onOpenLaporan: () => void;
   onOpenStok: () => void;
   onOpenMap: () => void;
+  onOpenPaymentSettings: () => void;
+  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export function KasirView({
   products,
   transactions,
+  settings,
   cart,
   onAddToCart,
   onUpdateQty,
@@ -67,6 +71,8 @@ export function KasirView({
   onOpenLaporan,
   onOpenStok,
   onOpenMap,
+  onOpenPaymentSettings,
+  onNotify,
 }: KasirViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | ProductCategory>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -273,11 +279,14 @@ export function KasirView({
             <CartPanel
               cart={cart}
               products={products}
+              settings={settings}
               onUpdateQty={onUpdateQty}
               onRemoveItem={onRemoveItem}
               onClearCart={onClearCart}
               onCheckout={onCheckout}
               isSubmitting={isSubmitting}
+              onOpenPaymentSettings={onOpenPaymentSettings}
+              onNotify={onNotify}
               variant="sidebar"
             />
           </div>
@@ -318,6 +327,7 @@ export function KasirView({
               <CartPanel
                 cart={cart}
                 products={products}
+                settings={settings}
                 onUpdateQty={onUpdateQty}
                 onRemoveItem={onRemoveItem}
                 onClearCart={onClearCart}
@@ -327,6 +337,11 @@ export function KasirView({
                 }}
                 isSubmitting={isSubmitting}
                 onCloseMobile={() => setMobileCartOpen(false)}
+                onOpenPaymentSettings={() => {
+                  setMobileCartOpen(false);
+                  onOpenPaymentSettings();
+                }}
+                onNotify={onNotify}
                 variant="sheet"
               />
             </div>

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Minus, Plus, Trash2, X } from 'lucide-react';
-import { CartItem, PaymentMethod, Product } from '../types/pos';
+import { Check, Copy, CreditCard, Maximize2, Minus, Plus, QrCode, Trash2, X } from 'lucide-react';
+import { CartItem, PaymentMethod, Product, StoreSettings } from '../types/pos';
 import { formatRupiah } from '../lib/format';
 
 interface CartPanelProps {
   cart: CartItem[];
   products: Product[];
+  settings?: StoreSettings;
   onUpdateQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
@@ -21,6 +22,8 @@ interface CartPanelProps {
   }) => void;
   isSubmitting?: boolean;
   onCloseMobile?: () => void;
+  onOpenPaymentSettings?: () => void;
+  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
   variant?: 'sidebar' | 'sheet';
 }
 
@@ -29,12 +32,15 @@ const PAYMENT_METHODS: PaymentMethod[] = ['Tunai', 'QRIS', 'Transfer'];
 export function CartPanel({
   cart,
   products,
+  settings,
   onUpdateQty,
   onRemoveItem,
   onClearCart,
   onCheckout,
   isSubmitting = false,
   onCloseMobile,
+  onOpenPaymentSettings,
+  onNotify,
   variant = 'sidebar',
 }: CartPanelProps) {
   const [customerName, setCustomerName] = useState('');
@@ -42,6 +48,24 @@ export function CartPanel({
   const [discountInput, setDiscountInput] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [cashInput, setCashInput] = useState('');
+  const [copiedField, setCopiedField] = useState<'nmid' | 'bank' | null>(null);
+  const [qrZoomOpen, setQrZoomOpen] = useState(false);
+
+  const hasQrisInfo = Boolean(
+    settings?.qrisNmid?.trim() || settings?.qrisImageDataUrl,
+  );
+  const hasBankInfo = Boolean(settings?.bankAccountNumber?.trim());
+
+  async function handleCopyPayment(value: string, field: 'nmid' | 'bank', label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      onNotify?.(`${label} berhasil disalin.`, 'success');
+      window.setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      onNotify?.(`Gagal menyalin ${label}.`, 'error');
+    }
+  }
 
   const subtotal = useMemo(
     () => cart.reduce((sum, item) => sum + item.price * item.qty, 0),
@@ -373,6 +397,151 @@ export function CartPanel({
           </div>
         )}
 
+        {/* QRIS Details Panel */}
+        {paymentMethod === 'QRIS' && cart.length > 0 && (
+          <div className="mt-3 rounded-xl border border-[#CCFBF1] bg-[#F0FDFA] p-3">
+            {hasQrisInfo ? (
+              <div className="flex items-start gap-3">
+                {settings?.qrisImageDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setQrZoomOpen(true)}
+                    title="Perbesar kode QRIS"
+                    className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E4E7EC] bg-white p-1 cursor-pointer"
+                  >
+                    <img
+                      src={settings.qrisImageDataUrl}
+                      alt="Kode QRIS toko"
+                      className="h-full w-full object-contain"
+                    />
+                    <span className="absolute bottom-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded bg-[#101828]/75 text-white">
+                      <Maximize2 className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  </button>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#0F766E]">
+                    <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {settings?.qrisMerchantName?.trim() || settings?.storeName || 'QRIS Toko'}
+                    </span>
+                  </div>
+                  {settings?.qrisNmid?.trim() && (
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <span className="truncate font-mono text-[11px] text-[#344054]">
+                        {settings.qrisNmid.trim()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopyPayment(
+                            settings.qrisNmid!.trim(),
+                            'nmid',
+                            'NMID QRIS',
+                          )
+                        }
+                        aria-label="Salin NMID QRIS"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#99F6E4] bg-white text-[#0F766E] hover:bg-[#CCFBF1] cursor-pointer"
+                      >
+                        {copiedField === 'nmid' ? (
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                  <p className="mt-1 text-[11px] text-[#475467]">
+                    Scan &amp; pastikan pembayaran <strong>{formatRupiah(total)}</strong> masuk.
+                  </p>
+                  {settings?.qrisImageDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setQrZoomOpen(true)}
+                      className="mt-1 text-[11px] font-semibold text-[#0F766E] underline cursor-pointer"
+                    >
+                      Perbesar QRIS
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 text-xs text-[#475467]">
+                <span>QRIS belum diatur.</span>
+                {onOpenPaymentSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenPaymentSettings}
+                    className="font-semibold text-[#0F766E] underline whitespace-nowrap cursor-pointer"
+                  >
+                    Atur QRIS
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Bank Transfer Details Panel */}
+        {paymentMethod === 'Transfer' && cart.length > 0 && (
+          <div className="mt-3 rounded-xl border border-[#E4E7EC] bg-white p-3">
+            {hasBankInfo ? (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#344054]">
+                    <CreditCard className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+                    <span>{settings?.bankName?.trim() || 'Transfer Bank'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyPayment(
+                        settings!.bankAccountNumber!.trim(),
+                        'bank',
+                        'Nomor rekening',
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded border border-[#E4E7EC] bg-[#FAFBFB] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E] hover:bg-[#EBF7F5] cursor-pointer"
+                  >
+                    {copiedField === 'bank' ? (
+                      <>
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        <span>Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="font-mono text-sm font-bold text-[#101828] tabular-nums">
+                  {settings?.bankAccountNumber?.trim()}
+                </p>
+                {settings?.bankAccountHolder?.trim() && (
+                  <p className="text-[11px] text-[#667085]">
+                    a.n. {settings.bankAccountHolder.trim()}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 text-xs text-[#475467]">
+                <span>Rekening transfer belum diatur.</span>
+                {onOpenPaymentSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenPaymentSettings}
+                    className="font-semibold text-[#0F766E] underline whitespace-nowrap cursor-pointer"
+                  >
+                    Atur Rekening
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={handleSubmit}
@@ -386,6 +555,53 @@ export function CartPanel({
             : `Bayar ${formatRupiah(total)}`}
         </button>
       </div>
+
+      {/* Enlarged QRIS Modal for easy customer scanning */}
+      {qrZoomOpen && settings?.qrisImageDataUrl && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kode QRIS Pembayaran"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQrZoomOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E4E7EC] bg-white p-5 text-center shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-[#EEF0F3] pb-3">
+              <div className="text-left min-w-0">
+                <p className="font-display text-base font-bold text-[#101828] truncate">
+                  {settings.qrisMerchantName?.trim() || settings.storeName}
+                </p>
+                {settings.qrisNmid?.trim() && (
+                  <p className="font-mono text-[11px] text-[#667085] truncate">
+                    NMID: {settings.qrisNmid.trim()}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrZoomOpen(false)}
+                aria-label="Tutup QRIS"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#475467] hover:bg-[#F6F7F9] cursor-pointer"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white p-3">
+              <img
+                src={settings.qrisImageDataUrl}
+                alt="Kode QRIS pembayaran diperbesar"
+                className="mx-auto max-h-[340px] w-full object-contain"
+              />
+            </div>
+            <p className="mt-3 text-xs text-[#667085]">Total Tagihan</p>
+            <p className="font-mono text-2xl font-bold text-[#0F766E] tabular-nums">
+              {formatRupiah(total)}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

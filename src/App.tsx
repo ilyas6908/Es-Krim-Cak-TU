@@ -889,6 +889,7 @@ export default function App() {
           <KasirView
             products={products}
             transactions={transactions}
+            settings={settings}
             cart={cart}
             onAddToCart={handleAddToCart}
             onUpdateQty={handleUpdateQty}
@@ -906,6 +907,11 @@ export default function App() {
             onOpenLaporan={() => setView('laporan')}
             onOpenStok={() => setView('stok')}
             onOpenMap={() => setStoreMapOpen(true)}
+            onOpenPaymentSettings={() => {
+              setSettingsTabRequest({ tab: 'pembayaran', key: Date.now() });
+              setView('pengaturan');
+            }}
+            onNotify={showToast}
           />
         )}
 

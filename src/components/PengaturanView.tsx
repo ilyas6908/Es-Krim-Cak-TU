@@ -14,6 +14,7 @@ import { SheetsView } from './SheetsView';
 import { ProductPhotoManager } from './ProductPhotoManager';
 import { StoreLocationManager } from './StoreLocationManager';
 import { OwnerSecurityManager } from './OwnerSecurityManager';
+import { PaymentSettingsManager } from './PaymentSettingsManager';
 
 interface PengaturanViewProps {
   settings: StoreSettings;
@@ -40,7 +41,7 @@ interface PengaturanViewProps {
   onLockOwner: () => void;
 }
 
-export type SettingsTab = 'perangkat' | 'lokasi' | 'foto' | 'keamanan' | 'saran' | 'sheets';
+export type SettingsTab = 'perangkat' | 'lokasi' | 'pembayaran' | 'foto' | 'keamanan' | 'saran' | 'sheets';
 
 const DENSITY_OPTIONS: { id: LayoutDensity; label: string; desc: string }[] = [
   { id: 'auto', label: 'Otomatis', desc: 'Menyesuaikan lebar layar HP, tablet, atau PC.' },
@@ -193,6 +194,7 @@ export function PengaturanView({
             [
               { id: 'perangkat', label: 'Perangkat & Tampilan' },
               { id: 'lokasi', label: 'Lokasi Toko' },
+              { id: 'pembayaran', label: 'Pembayaran' },
               { id: 'foto', label: 'Foto Produk' },
               { id: 'keamanan', label: 'Keamanan' },
               { id: 'saran', label: 'Saran' },
@@ -417,6 +419,14 @@ export function PengaturanView({
           settings={settings}
           onSaveSettings={onSaveSettings}
           onSavedToast={onSavedToast}
+        />
+      )}
+
+      {activeTab === 'pembayaran' && (
+        <PaymentSettingsManager
+          settings={settings}
+          onSaveSettings={onSaveSettings}
+          onNotify={onNotify}
         />
       )}
 

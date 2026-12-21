@@ -105,4 +105,10 @@ export interface StoreSettings {
   ownerLockEnabled?: boolean;
   ownerPinHash?: string;
   ownerPinIsDefault?: boolean;
+  qrisMerchantName?: string;
+  qrisNmid?: string;
+  qrisImageDataUrl?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountHolder?: string;
 }

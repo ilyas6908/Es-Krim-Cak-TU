@@ -43,6 +43,14 @@ function buildPlainTextReceipt(transaction: Transaction, settings: StoreSettings
   }
   lines.push(`TOTAL     : ${formatRupiah(transaction.total)}`);
   lines.push(`Bayar (${transaction.paymentMethod}) : ${formatRupiah(transaction.cashReceived)}`);
+  if (transaction.paymentMethod === 'QRIS' && settings.qrisNmid?.trim()) {
+    lines.push(`NMID QRIS : ${settings.qrisNmid.trim()}`);
+  }
+  if (transaction.paymentMethod === 'Transfer' && settings.bankAccountNumber?.trim()) {
+    const bankLabel = settings.bankName?.trim() || 'Bank';
+    const holder = settings.bankAccountHolder?.trim() ? ` a.n. ${settings.bankAccountHolder.trim()}` : '';
+    lines.push(`Rekening  : ${bankLabel} ${settings.bankAccountNumber.trim()}${holder}`);
+  }
   lines.push(`Kembalian : ${formatRupiah(transaction.changeAmount)}`);
 
   if (transaction.note.trim()) {
@@ -159,6 +167,18 @@ function ReceiptPaper({
           <span>Bayar ({transaction.paymentMethod})</span>
           <span className="tabular-nums">{formatRupiah(transaction.cashReceived)}</span>
         </div>
+        {transaction.paymentMethod === 'QRIS' && settings.qrisNmid?.trim() && (
+          <div className="struk-muted flex justify-between gap-2 text-[10px] text-[#667085]">
+            <span>NMID QRIS</span>
+            <span className="text-right break-all">{settings.qrisNmid.trim()}</span>
+          </div>
+        )}
+        {transaction.paymentMethod === 'Transfer' && settings.bankAccountNumber?.trim() && (
+          <div className="struk-muted text-[10px] text-[#667085]">
+            Rek: {settings.bankName?.trim() || 'Bank'} {settings.bankAccountNumber.trim()}
+            {settings.bankAccountHolder?.trim() ? ` a.n. ${settings.bankAccountHolder.trim()}` : ''}
+          </div>
+        )}
         <div className="flex justify-between font-semibold text-[#101828]">
           <span>Kembalian</span>
           <span className="tabular-nums">{formatRupiah(transaction.changeAmount)}</span>
