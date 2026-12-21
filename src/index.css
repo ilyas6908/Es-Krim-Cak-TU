@@ -87,6 +87,66 @@
   animation: toastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes magicBorderSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.magic-border {
+  position: relative;
+  overflow: hidden;
+  padding: 2px;
+  border-radius: 12px;
+  background: #0F2924;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.16);
+}
+
+.magic-border::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260%;
+  aspect-ratio: 1 / 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 215deg,
+    rgba(16, 185, 129, 0.28) 265deg,
+    #10B981 308deg,
+    #6EE7B7 338deg,
+    #14B8A6 354deg,
+    transparent 360deg
+  );
+  animation: magicBorderSpin 3.8s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.magic-border-nav::before {
+  width: 720px;
+  height: 720px;
+  animation-duration: 5.5s;
+}
+
+.magic-border-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+  background: #0B1220;
+}
+
+.tour-btn-active {
+  border-color: #10B981 !important;
+  box-shadow:
+    0 0 0 2px rgba(16, 185, 129, 0.45),
+    0 0 20px rgba(16, 185, 129, 0.32);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -97,6 +157,9 @@
   }
   .confetti-piece {
     display: none !important;
+  }
+  .magic-border::before {
+    animation: none !important;
   }
 }
 

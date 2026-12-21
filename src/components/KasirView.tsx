@@ -13,9 +13,13 @@ import { formatRupiah } from '../lib/format';
 import { ProductVisual } from './ProductVisual';
 import { CartPanel } from './CartPanel';
 import { HeroTypingBanner } from './HeroTypingBanner';
+import { QuickStatsStrip } from './QuickStatsStrip';
+import { OnboardingTourWidget } from './OnboardingTourWidget';
+import { Transaction } from '../types/pos';
 
 interface KasirViewProps {
   products: Product[];
+  transactions: Transaction[];
   cart: CartItem[];
   onAddToCart: (product: Product) => void;
   onUpdateQty: (productId: string, delta: number) => void;
@@ -40,11 +44,14 @@ interface KasirViewProps {
   onInstallClick: () => void;
   onOpenAgenda: () => void;
   onOpenLaporan: () => void;
+  onOpenStok: () => void;
   onOpenMap: () => void;
+  onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export function KasirView({
   products,
+  transactions,
   cart,
   onAddToCart,
   onUpdateQty,
@@ -60,7 +67,9 @@ export function KasirView({
   onInstallClick,
   onOpenAgenda,
   onOpenLaporan,
+  onOpenStok,
   onOpenMap,
+  onNotify,
 }: KasirViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | ProductCategory>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -125,6 +134,15 @@ export function KasirView({
             onOpenAgenda={onOpenAgenda}
             onOpenLaporan={onOpenLaporan}
             onOpenMap={onOpenMap}
+          />
+          <QuickStatsStrip
+            products={products}
+            transactions={transactions}
+            onOpenStok={onOpenStok}
+            onOpenLaporan={onOpenLaporan}
+          />
+          <OnboardingTourWidget
+            onComplete={() => onNotify?.('Tur panduan fitur pemula selesai!', 'success')}
           />
           {/* Search & Category Toolbar */}
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

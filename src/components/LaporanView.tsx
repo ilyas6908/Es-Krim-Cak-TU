@@ -57,9 +57,41 @@ export function LaporanView({
   onNotify,
 }: LaporanViewProps) {
   const todayKey = getTodayKey();
-  const [periodMode, setPeriodMode] = useState<'harian' | 'bulanan'>('harian');
+  const [periodMode, setPeriodMode] = useState<'harian' | 'mingguan' | 'bulanan'>('harian');
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
+
+  const weekDates = useMemo(() => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const end = y && m && d ? new Date(y, m - 1, d) : new Date();
+    const list: { key: string; shortLabel: string; longLabel: string }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(end.getFullYear(), end.getMonth(), end.getDate() - i);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      list.push({
+        key,
+        shortLabel: dt.toLocaleDateString('id-ID', { weekday: 'short' }),
+        longLabel: dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }),
+      });
+    }
+    return list;
+  }, [selectedDate]);
+
+  const weekStartKey = weekDates[0]?.key || todayKey;
+  const weekEndKey = weekDates[weekDates.length - 1]?.key || todayKey;
+
+  const stockStats = useMemo(() => {
+    const totalSku = products.length;
+    const totalUnits = products.reduce((sum, p) => sum + Math.max(0, p.stock), 0);
+    const assetValue = products.reduce((sum, p) => sum + Math.max(0, p.stock) * p.price, 0);
+    const outCount = products.filter((p) => p.stock <= 0).length;
+    const lowCount = products.filter((p) => p.stock > 0 && p.stock <= p.minStock).length;
+    const safeCount = Math.max(0, totalSku - outCount - lowCount);
+    const safePct = totalSku > 0 ? Math.round((safeCount / totalSku) * 100) : 0;
+    const lowPct = totalSku > 0 ? Math.round((lowCount / totalSku) * 100) : 0;
+    const outPct = totalSku > 0 ? Math.max(0, 100 - safePct - lowPct) : 0;
+    return { totalSku, totalUnits, assetValue, safeCount, lowCount, outCount, safePct, lowPct, outPct };
+  }, [products]);
 
   // Ringkasan HARI INI (selalu tampil sesuai permintaan pengguna)
   const todayStats = useMemo(() => {
@@ -92,25 +124,26 @@ export function LaporanView({
     return { revenue, count, itemQty, bestSeller, targetPct };
   }, [transactions, todayKey, dailyTarget]);
 
-  // Transaksi terfilter berdasarkan mode Harian / Bulanan
+  // Transaksi terfilter berdasarkan mode Harian / Mingguan / Bulanan
   const periodTransactions = useMemo(() => {
     return transactions.filter((t) => {
       if (t.status !== 'Selesai') return false;
-      if (periodMode === 'harian') {
-        return getDateKey(t.createdAt) === selectedDate;
-      }
+      const dKey = getDateKey(t.createdAt);
+      if (periodMode === 'harian') return dKey === selectedDate;
+      if (periodMode === 'mingguan') return dKey >= weekStartKey && dKey <= weekEndKey;
       return getMonthKey(t.createdAt) === selectedMonth;
     });
-  }, [transactions, periodMode, selectedDate, selectedMonth]);
+  }, [transactions, periodMode, selectedDate, selectedMonth, weekStartKey, weekEndKey]);
 
   const cancelledCount = useMemo(() => {
     return transactions.filter((t) => {
       if (t.status !== 'Batal') return false;
-      return periodMode === 'harian'
-        ? getDateKey(t.createdAt) === selectedDate
-        : getMonthKey(t.createdAt) === selectedMonth;
+      const dKey = getDateKey(t.createdAt);
+      if (periodMode === 'harian') return dKey === selectedDate;
+      if (periodMode === 'mingguan') return dKey >= weekStartKey && dKey <= weekEndKey;
+      return getMonthKey(t.createdAt) === selectedMonth;
     }).length;
-  }, [transactions, periodMode, selectedDate, selectedMonth]);
+  }, [transactions, periodMode, selectedDate, selectedMonth, weekStartKey, weekEndKey]);
 
   const reportData = useMemo(() => {
     const revenue = periodTransactions.reduce((sum, t) => sum + t.total, 0);
@@ -196,6 +229,27 @@ export function LaporanView({
           tooltip: `Pukul ${label}:00 · ${formatRupiah(item.value)} (${item.count} trx)`,
         };
       });
+    } else if (periodMode === 'mingguan') {
+      const dayMap = new Map<string, { value: number; count: number }>();
+      weekDates.forEach((wd) => dayMap.set(wd.key, { value: 0, count: 0 }));
+
+      periodTransactions.forEach((trx) => {
+        const key = getDateKey(trx.createdAt);
+        const curr = dayMap.get(key) || { value: 0, count: 0 };
+        curr.value += trx.total;
+        curr.count += 1;
+        dayMap.set(key, curr);
+      });
+
+      chartBars = weekDates.map((wd) => {
+        const item = dayMap.get(wd.key) || { value: 0, count: 0 };
+        return {
+          label: wd.shortLabel,
+          value: item.value,
+          count: item.count,
+          tooltip: `${wd.shortLabel} (${wd.longLabel}) · ${formatRupiah(item.value)} (${item.count} trx)`,
+        };
+      });
     } else {
       const [y, m] = selectedMonth.split('-').map(Number);
       const daysInMonth = y && m ? new Date(y, m, 0).getDate() : 30;
@@ -238,10 +292,18 @@ export function LaporanView({
       maxBarValue,
       lowStockCount,
     };
-  }, [periodTransactions, periodMode, selectedMonth, products]);
+  }, [periodTransactions, periodMode, selectedMonth, weekDates, products]);
+
+  const periodModeLabel =
+    periodMode === 'harian' ? 'Harian' : periodMode === 'mingguan' ? 'Mingguan' : 'Bulanan';
 
   function handleExportReportCsv() {
-    const label = periodMode === 'harian' ? selectedDate : selectedMonth;
+    const label =
+      periodMode === 'harian'
+        ? selectedDate
+        : periodMode === 'mingguan'
+        ? `${weekStartKey}_sd_${weekEndKey}`
+        : selectedMonth;
     const headers = ['Produk', 'Kategori', 'Qty_Terjual', 'Pendapatan_Rp'];
     const rows = reportData.topProducts.map((p) => [
       `"${p.name.replace(/"/g, '""')}"`,
@@ -251,7 +313,7 @@ export function LaporanView({
     ]);
     const summaryRows = [
       [],
-      ['Ringkasan', periodMode === 'harian' ? 'Laporan Harian' : 'Laporan Bulanan', label],
+      ['Ringkasan', `Laporan ${periodModeLabel}`, label],
       ['Total Pendapatan', reportData.revenue],
       ['Total Transaksi Selesai', reportData.trxCount],
       ['Total Item Terjual', reportData.totalQty],
@@ -270,7 +332,7 @@ export function LaporanView({
       'text/csv;charset=utf-8',
     );
     onNotify?.(
-      `Laporan ${periodMode === 'harian' ? 'harian' : 'bulanan'} berhasil diekspor ke CSV.`,
+      `Laporan ${periodModeLabel.toLowerCase()} berhasil diekspor ke CSV.`,
       'success',
     );
   }
@@ -294,7 +356,7 @@ export function LaporanView({
           className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#D0D5DD] bg-white px-4 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#F6F7F9] disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Unduh CSV {periodMode === 'harian' ? 'Harian' : 'Bulanan'}</span>
+          <span>Unduh CSV {periodModeLabel}</span>
         </button>
       </div>
 
@@ -372,51 +434,111 @@ export function LaporanView({
         </div>
       </section>
 
+      {/* Statistik Stok Saat Ini */}
+      <section className="mt-5 rounded-xl border border-[#E4E7EC] bg-white p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-[#101828]">
+            Statistik Stok Saat Ini
+          </h2>
+          <span className="font-mono text-xs text-[#667085] tabular-nums">
+            Nilai aset stok {formatRupiah(stockStats.assetValue)}
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-lg border border-[#EEF0F3] bg-[#FAFBFB] px-3.5 py-2.5">
+            <p className="text-[11px] text-[#667085]">Total SKU</p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-[#101828] tabular-nums">
+              {stockStats.totalSku}
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#EEF0F3] bg-[#FAFBFB] px-3.5 py-2.5">
+            <p className="text-[11px] text-[#667085]">Total Unit Tersedia</p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-[#0F766E] tabular-nums">
+              {stockStats.totalUnits}
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#EEF0F3] bg-[#FAFBFB] px-3.5 py-2.5">
+            <p className="text-[11px] text-[#667085]">Stok Menipis</p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-[#B45309] tabular-nums">
+              {stockStats.lowCount}
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#EEF0F3] bg-[#FAFBFB] px-3.5 py-2.5">
+            <p className="text-[11px] text-[#667085]">Stok Habis</p>
+            <p className="mt-0.5 font-mono text-lg font-bold text-[#DC2626] tabular-nums">
+              {stockStats.outCount}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3.5 flex h-2 w-full overflow-hidden rounded-full bg-[#EEF0F3]">
+          <div
+            className="h-full bg-[#0F766E]"
+            style={{ width: `${stockStats.safePct}%` }}
+            title={`Aman: ${stockStats.safeCount} SKU`}
+          />
+          <div
+            className="h-full bg-[#F59E0B]"
+            style={{ width: `${stockStats.lowPct}%` }}
+            title={`Menipis: ${stockStats.lowCount} SKU`}
+          />
+          <div
+            className="h-full bg-[#DC2626]"
+            style={{ width: `${stockStats.outPct}%` }}
+            title={`Habis: ${stockStats.outCount} SKU`}
+          />
+        </div>
+        <p className="mt-1.5 text-[11px] text-[#667085] tabular-nums">
+          Aman: {stockStats.safeCount} ({stockStats.safePct}%) · Menipis: {stockStats.lowCount} · Habis: {stockStats.outCount}
+        </p>
+      </section>
+
       {/* Period Controls */}
       <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-lg bg-[#EEF0F3] p-1 self-start">
-          <button
-            type="button"
-            onClick={() => setPeriodMode('harian')}
-            className={`min-h-[38px] rounded-md px-4 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              periodMode === 'harian'
-                ? 'bg-white text-[#101828] shadow-xs'
-                : 'text-[#475467] hover:text-[#101828]'
-            }`}
-          >
-            Laporan Harian
-          </button>
-          <button
-            type="button"
-            onClick={() => setPeriodMode('bulanan')}
-            className={`min-h-[38px] rounded-md px-4 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              periodMode === 'bulanan'
-                ? 'bg-white text-[#101828] shadow-xs'
-                : 'text-[#475467] hover:text-[#101828]'
-            }`}
-          >
-            Laporan Bulanan
-          </button>
+        <div className="inline-flex rounded-lg bg-[#EEF0F3] p-1 self-start overflow-x-auto max-w-full">
+          {(
+            [
+              { id: 'harian', label: 'Harian' },
+              { id: 'mingguan', label: 'Mingguan (7 hr)' },
+              { id: 'bulanan', label: 'Bulanan' },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => setPeriodMode(mode.id)}
+              className={`min-h-[38px] rounded-md px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                periodMode === mode.id
+                  ? 'bg-white text-[#101828] shadow-xs'
+                  : 'text-[#475467] hover:text-[#101828]'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
         </div>
 
         <div className="flex items-center gap-2">
           <label htmlFor="report-period-input" className="text-xs font-medium text-[#475467] whitespace-nowrap">
-            {periodMode === 'harian' ? 'Tanggal:' : 'Bulan:'}
+            {periodMode === 'harian'
+              ? 'Tanggal:'
+              : periodMode === 'mingguan'
+              ? 'Akhir 7 hari:'
+              : 'Bulan:'}
           </label>
-          {periodMode === 'harian' ? (
-            <input
-              id="report-period-input"
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value || todayKey)}
-              className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 font-mono text-sm text-[#101828] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
-            />
-          ) : (
+          {periodMode === 'bulanan' ? (
             <input
               id="report-period-input"
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value || getCurrentMonthKey())}
+              className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 font-mono text-sm text-[#101828] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
+            />
+          ) : (
+            <input
+              id="report-period-input"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value || todayKey)}
               className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 font-mono text-sm text-[#101828] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
             />
           )}
@@ -427,7 +549,7 @@ export function LaporanView({
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <div className="rounded-xl border border-[#E4E7EC] bg-white px-4 py-3.5">
           <p className="text-xs text-[#667085]">
-            Pendapatan {periodMode === 'harian' ? 'Harian' : 'Bulanan'}
+            Pendapatan {periodModeLabel}
           </p>
           <p className="mt-1 font-mono text-lg font-bold text-[#101828] tabular-nums sm:text-xl">
             {formatRupiah(reportData.revenue)}
@@ -463,10 +585,14 @@ export function LaporanView({
         <div className="mt-6 rounded-xl border border-[#E4E7EC] bg-white px-6 py-14 text-center">
           <p className="text-sm font-semibold text-[#101828]">
             Belum ada transaksi selesai pada{' '}
-            {periodMode === 'harian' ? formatDateLabel(selectedDate) : formatMonthLabel(selectedMonth)}
+            {periodMode === 'harian'
+              ? formatDateLabel(selectedDate)
+              : periodMode === 'mingguan'
+              ? `${weekDates[0]?.longLabel} – ${weekDates[weekDates.length - 1]?.longLabel}`
+              : formatMonthLabel(selectedMonth)}
           </p>
           <p className="mt-1 text-xs text-[#667085]">
-            Grafik jam/harian dan daftar produk terlaris akan terisi otomatis begitu ada transaksi.
+            Grafik dan daftar produk terlaris akan terisi otomatis begitu ada transaksi.
           </p>
           <button
             type="button"
@@ -484,6 +610,8 @@ export function LaporanView({
               <h2 className="font-display text-base font-semibold text-[#101828]">
                 {periodMode === 'harian'
                   ? `Grafik Penjualan per Jam (${formatDateLabel(selectedDate)})`
+                  : periodMode === 'mingguan'
+                  ? `Grafik Penjualan 7 Hari (${weekDates[0]?.longLabel} – ${weekDates[weekDates.length - 1]?.longLabel})`
                   : `Grafik Penjualan per Hari (${formatMonthLabel(selectedMonth)})`}
               </h2>
               <span className="font-mono text-xs text-[#667085] tabular-nums">

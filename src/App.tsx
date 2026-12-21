@@ -782,52 +782,58 @@ export default function App() {
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 sm:gap-8 px-4 sm:h-16 sm:px-6">
-          {/* Zone 1: Single-line brand wordmark + compact store location trigger */}
-          <div className="flex min-w-0 items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setView('kasir')}
-              className="font-display text-lg font-bold tracking-tight text-[#101828] whitespace-nowrap truncate max-w-[165px] sm:max-w-none cursor-pointer"
-            >
-              {settings.storeName}
-            </button>
-            <button
-              type="button"
-              onClick={() => setStoreMapOpen(true)}
-              title={`Lokasi: ${settings.address || 'Atur alamat toko'}`}
-              aria-label={`Lihat peta lokasi ${settings.storeName}`}
-              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-lg border border-[#E4E7EC] bg-[#FAFBFB] px-2 text-xs font-medium text-[#475467] transition-colors hover:border-[#0F766E]/40 hover:bg-[#F0FDFA] hover:text-[#0F766E] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <MapPin className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
-              <span className="hidden sm:inline">Lokasi</span>
-            </button>
+          {/* Zone 1: Linear Magic Border wrapping store name + Lokasi */}
+          <div className="magic-border shrink-0">
+            <div className="magic-border-inner flex min-w-0 items-center gap-1.5 px-2.5 py-1 sm:gap-2 sm:px-3">
+              <button
+                type="button"
+                onClick={() => setView('kasir')}
+                className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap truncate max-w-[138px] sm:max-w-none sm:text-lg cursor-pointer"
+              >
+                {settings.storeName}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStoreMapOpen(true)}
+                title={`Lokasi: ${settings.address || 'Atur alamat toko'}`}
+                aria-label={`Lihat peta lokasi ${settings.storeName}`}
+                className="inline-flex min-h-[30px] min-w-[30px] items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2 text-xs font-medium text-[#CCFBF1] transition-colors hover:border-[#34D399]/60 hover:bg-[#10B981]/20 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
+                <span className="hidden sm:inline">Lokasi</span>
+              </button>
+            </div>
           </div>
 
-          {/* Zone 2: 5 clean single-line navigation links */}
-          <nav className="hidden items-center gap-6 md:flex" aria-label="Navigasi utama">
-            {NAV_ITEMS.map((item) => {
-              const active = view === item.id;
-              const isLockedItem = Boolean(protectedLabels[item.id] && !isOwnerAuthenticated);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setView(item.id)}
-                  className={`relative inline-flex items-center gap-1 py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'text-[#0F766E]' : 'text-[#475467] hover:text-[#101828]'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {isLockedItem && (
-                    <Lock className="h-3 w-3 text-[#98A2B3]" aria-label="Terkunci PIN pemilik" />
-                  )}
-                  {active && (
-                    <span className="absolute -bottom-[21px] left-0 right-0 h-0.5 bg-[#0F766E]" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Zone 2: Linear Magic Border wrapping Kasir s.d. Riwayat */}
+          <div className="magic-border magic-border-nav hidden md:block">
+            <nav
+              className="magic-border-inner flex items-center gap-1 px-2 py-1 lg:gap-2 lg:px-2.5"
+              aria-label="Navigasi utama"
+            >
+              {NAV_ITEMS.map((item) => {
+                const active = view === item.id;
+                const isLockedItem = Boolean(protectedLabels[item.id] && !isOwnerAuthenticated);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setView(item.id)}
+                    className={`relative inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 lg:px-3 lg:text-sm cursor-pointer ${
+                      active
+                        ? 'bg-[#10B981]/20 text-[#6EE7B7]'
+                        : 'text-[#CBD5E1] hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {isLockedItem && (
+                      <Lock className="h-3 w-3 text-[#94A3B8]" aria-label="Terkunci PIN pemilik" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
           {/* Zone 3: 1 primary contextual action */}
           <div className="flex items-center shrink-0">
@@ -858,6 +864,7 @@ export default function App() {
         {view === 'kasir' && (
           <KasirView
             products={products}
+            transactions={transactions}
             cart={cart}
             onAddToCart={handleAddToCart}
             onUpdateQty={handleUpdateQty}
@@ -873,7 +880,9 @@ export default function App() {
             onInstallClick={() => void handleBannerInstallClick()}
             onOpenAgenda={() => setView('agenda')}
             onOpenLaporan={() => setView('laporan')}
+            onOpenStok={() => setView('stok')}
             onOpenMap={() => setStoreMapOpen(true)}
+            onNotify={showToast}
           />
         )}
 
