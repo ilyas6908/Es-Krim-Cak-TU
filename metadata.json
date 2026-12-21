@@ -1,0 +1,6 @@
+{
+  "name": "Es Krim Cak TU",
+  "description": "Aplikasi web kasir dan manajemen stok Es Krim Cak TU dengan keranjang belanja, hitung kembalian, potong stok otomatis, dan sinkronisasi Google Sheets via Apps Script.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,881 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BarChart3, Boxes, CalendarDays, ReceiptText, Settings, Store } from 'lucide-react';
+import {
+  AgendaItem,
+  AppView,
+  CartItem,
+  PaymentMethod,
+  Product,
+  StockLog,
+  StoreSettings,
+  Transaction,
+} from './types/pos';
+import { DEFAULT_IMAGE_BY_ID, DEFAULT_PRODUCTS, DEFAULT_SETTINGS } from './data/defaultProducts';
+import { downloadTextFile, generateTransactionId, getDateKey, getTodayKey } from './lib/format';
+import {
+  adjustStockInSheets,
+  deleteProductInSheets,
+  isValidAppsScriptUrl,
+  pullAllFromSheets,
+  pushTransactionToSheets,
+  saveProductInSheets,
+  syncAllProductsToSheets,
+  voidTransactionInSheets,
+} from './lib/sheetsApi';
+import { usePWAInstall } from './hooks/usePWAInstall';
+import { KasirView } from './components/KasirView';
+import { StokView } from './components/StokView';
+import { LaporanView } from './components/LaporanView';
+import { AgendaView } from './components/AgendaView';
+import { RiwayatView } from './components/RiwayatView';
+import { PengaturanView } from './components/PengaturanView';
+import { ReceiptModal } from './components/ReceiptModal';
+import { PWAInstallModal } from './components/PWAInstallModal';
+import { OfflineBanner } from './components/OfflineBanner';
+import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+
+const STORAGE_KEYS = {
+  products: 'caktu_pos_products_v1',
+  transactions: 'caktu_pos_transactions_v1',
+  stockLogs: 'caktu_pos_stock_logs_v1',
+  settings: 'caktu_pos_settings_v1',
+  agendas: 'caktu_pos_agendas_v1',
+};
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function playTapBeep(): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 660;
+    gain.gain.value = 0.04;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.045);
+    osc.onended = () => {
+      void ctx.close();
+    };
+  } catch {
+    // Ignore audio errors on restricted devices
+  }
+}
+
+const NAV_ITEMS: { id: AppView; label: string; icon: typeof Store }[] = [
+  { id: 'kasir', label: 'Kasir', icon: Store },
+  { id: 'stok', label: 'Stok', icon: Boxes },
+  { id: 'laporan', label: 'Laporan', icon: BarChart3 },
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays },
+  { id: 'riwayat', label: 'Riwayat', icon: ReceiptText },
+];
+
+export default function App() {
+  const [view, setView] = useState<AppView>('kasir');
+  const [products, setProducts] = useState<Product[]>(() =>
+    loadJson<Product[]>(STORAGE_KEYS.products, DEFAULT_PRODUCTS).map((p) => ({
+      ...p,
+      image: p.image || DEFAULT_IMAGE_BY_ID[p.id],
+    })),
+  );
+  const [transactions, setTransactions] = useState<Transaction[]>(() =>
+    loadJson<Transaction[]>(STORAGE_KEYS.transactions, []),
+  );
+  const [stockLogs, setStockLogs] = useState<StockLog[]>(() =>
+    loadJson<StockLog[]>(STORAGE_KEYS.stockLogs, []),
+  );
+  const [agendas, setAgendas] = useState<AgendaItem[]>(() =>
+    loadJson<AgendaItem[]>(STORAGE_KEYS.agendas, []),
+  );
+  const [settings, setSettings] = useState<StoreSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...loadJson<Partial<StoreSettings>>(STORAGE_KEYS.settings, {}),
+  }));
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [activeReceipt, setActiveReceipt] = useState<Transaction | null>(null);
+  const [celebrateReceipt, setCelebrateReceipt] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSyncBusy, setIsSyncBusy] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [waOpen, setWaOpen] = useState(false);
+  const [waActiveAgenda, setWaActiveAgenda] = useState<AgendaItem | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
+
+  const pwa = usePWAInstall();
+
+  const showToast = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
+    setToast({ text, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3400);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(products));
+  }, [products]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.transactions, JSON.stringify(transactions));
+  }, [transactions]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.stockLogs, JSON.stringify(stockLogs));
+  }, [stockLogs]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.agendas, JSON.stringify(agendas));
+  }, [agendas]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+  }, [settings]);
+
+  const hasValidUrl = useMemo(
+    () => isValidAppsScriptUrl(settings.appsScriptUrl),
+    [settings.appsScriptUrl],
+  );
+
+  const pendingCount = useMemo(
+    () => transactions.filter((t) => t.syncStatus === 'pending').length,
+    [transactions],
+  );
+
+  const todayKey = getTodayKey();
+
+  const todayQuickStats = useMemo(() => {
+    const validToday = transactions.filter(
+      (t) => t.status === 'Selesai' && getDateKey(t.createdAt) === todayKey,
+    );
+    return {
+      revenue: validToday.reduce((sum, t) => sum + t.total, 0),
+      count: validToday.length,
+    };
+  }, [transactions, todayKey]);
+
+  const upcomingAgendas = useMemo(() => {
+    return agendas
+      .filter((a) => !a.done && a.dateKey >= todayKey)
+      .sort((a, b) => `${a.dateKey} ${a.time}`.localeCompare(`${b.dateKey} ${b.time}`));
+  }, [agendas, todayKey]);
+
+  const handleAddAgenda = useCallback(
+    (payload: Omit<AgendaItem, 'id' | 'createdAt' | 'done'>) => {
+      const created: AgendaItem = {
+        ...payload,
+        id: `AGD-${Date.now()}-${Math.floor(10 + Math.random() * 89)}`,
+        done: false,
+        createdAt: new Date().toISOString(),
+      };
+      setAgendas((prev) => [created, ...prev]);
+      setWaActiveAgenda(created);
+      setWaOpen(true);
+      showToast('Agenda tersimpan & siap dikirim lewat WhatsApp.');
+    },
+    [showToast],
+  );
+
+  const handleToggleAgendaDone = useCallback((agendaId: string) => {
+    setAgendas((prev) =>
+      prev.map((a) => (a.id === agendaId ? { ...a, done: !a.done } : a)),
+    );
+  }, []);
+
+  const handleDeleteAgenda = useCallback(
+    (agendaId: string) => {
+      setAgendas((prev) => prev.filter((a) => a.id !== agendaId));
+      setWaActiveAgenda((curr) => (curr?.id === agendaId ? null : curr));
+      showToast('Agenda dihapus.');
+    },
+    [showToast],
+  );
+
+  const handleSendAgendaToWhatsApp = useCallback((agenda: AgendaItem) => {
+    setWaActiveAgenda(agenda);
+    setWaOpen(true);
+  }, []);
+
+  const handleAddToCart = useCallback(
+    (product: Product) => {
+      if (product.stock <= 0) {
+        showToast(`${product.name} sedang habis.`, 'error');
+        return;
+      }
+      if (settings.soundFeedback) {
+        playTapBeep();
+      }
+      setCart((prev) => {
+        const existing = prev.find((i) => i.productId === product.id);
+        if (existing) {
+          if (existing.qty >= product.stock) {
+            showToast(`Stok ${product.name} maksimal ${product.stock}.`, 'error');
+            return prev;
+          }
+          return prev.map((i) =>
+            i.productId === product.id ? { ...i, qty: i.qty + 1 } : i,
+          );
+        }
+        return [
+          ...prev,
+          {
+            productId: product.id,
+            name: product.name,
+            category: product.category,
+            price: product.price,
+            qty: 1,
+            unit: product.unit,
+          },
+        ];
+      });
+    },
+    [showToast, settings.soundFeedback],
+  );
+
+  const handleUpdateQty = useCallback(
+    (productId: string, delta: number) => {
+      const product = products.find((p) => p.id === productId);
+      setCart((prev) => {
+        const target = prev.find((i) => i.productId === productId);
+        if (!target) return prev;
+        const nextQty = target.qty + delta;
+        if (nextQty <= 0) {
+          return prev.filter((i) => i.productId !== productId);
+        }
+        if (product && nextQty > product.stock) {
+          showToast(`Stok ${product.name} hanya tersisa ${product.stock}.`, 'error');
+          return prev;
+        }
+        return prev.map((i) =>
+          i.productId === productId ? { ...i, qty: nextQty } : i,
+        );
+      });
+    },
+    [products, showToast],
+  );
+
+  const handleRemoveItem = useCallback((productId: string) => {
+    setCart((prev) => prev.filter((i) => i.productId !== productId));
+  }, []);
+
+  const handleClearCart = useCallback(() => {
+    setCart([]);
+  }, []);
+
+  const handleCheckout = useCallback(
+    async (payload: {
+      customerName: string;
+      note: string;
+      discount: number;
+      paymentMethod: PaymentMethod;
+      cashReceived: number;
+      changeAmount: number;
+      subtotal: number;
+      total: number;
+    }) => {
+      if (cart.length === 0) return;
+
+      for (const item of cart) {
+        const prod = products.find((p) => p.id === item.productId);
+        if (!prod || item.qty > prod.stock) {
+          showToast(`Stok ${item.name} tidak mencukupi.`, 'error');
+          return;
+        }
+      }
+
+      setIsSubmitting(true);
+      const nowIso = new Date().toISOString();
+      const trxId = generateTransactionId();
+
+      const trxItems = cart.map((i) => ({
+        productId: i.productId,
+        name: i.name,
+        category: i.category,
+        price: i.price,
+        qty: i.qty,
+        subtotal: i.price * i.qty,
+      }));
+
+      const newTrx: Transaction = {
+        id: trxId,
+        createdAt: nowIso,
+        customerName: payload.customerName,
+        note: payload.note,
+        paymentMethod: payload.paymentMethod,
+        subtotal: payload.subtotal,
+        discount: payload.discount,
+        total: payload.total,
+        cashReceived: payload.cashReceived,
+        changeAmount: payload.changeAmount,
+        status: 'Selesai',
+        items: trxItems,
+        syncStatus: hasValidUrl ? 'pending' : 'local',
+      };
+
+      const newLogs: StockLog[] = [];
+      const nextProducts = products.map((p) => {
+        const sold = cart.find((c) => c.productId === p.id);
+        if (!sold) return p;
+        const after = Math.max(0, p.stock - sold.qty);
+        newLogs.push({
+          id: `LOG-${Date.now()}-${p.id}`,
+          createdAt: nowIso,
+          productId: p.id,
+          productName: p.name,
+          type: 'Penjualan',
+          delta: -sold.qty,
+          stockBefore: p.stock,
+          stockAfter: after,
+          reference: trxId,
+          note: 'Potong stok otomatis transaksi',
+        });
+        return { ...p, stock: after, updatedAt: nowIso };
+      });
+
+      setProducts(nextProducts);
+      setStockLogs((prev) => [...newLogs, ...prev].slice(0, 300));
+      setTransactions((prev) => [newTrx, ...prev]);
+      setCart([]);
+
+      let finalTrx = newTrx;
+
+      if (hasValidUrl) {
+        const res = await pushTransactionToSheets(settings.appsScriptUrl, newTrx);
+        if (res.ok) {
+          finalTrx = { ...newTrx, syncStatus: 'synced' };
+          setTransactions((prev) =>
+            prev.map((t) => (t.id === trxId ? finalTrx : t)),
+          );
+          setSettings((prev) => ({ ...prev, lastSyncedAt: new Date().toISOString() }));
+          showToast(`Transaksi ${trxId} tersimpan ke Google Sheets.`);
+        } else {
+          finalTrx = { ...newTrx, syncStatus: 'pending', syncError: res.error };
+          setTransactions((prev) =>
+            prev.map((t) => (t.id === trxId ? finalTrx : t)),
+          );
+          showToast('Tersimpan lokal & masuk antrean sinkron Sheets.', 'error');
+        }
+      } else {
+        showToast(`Transaksi ${trxId} selesai · Stok terpotong otomatis.`);
+      }
+
+      setCelebrateReceipt(true);
+      setActiveReceipt(finalTrx);
+      setIsSubmitting(false);
+
+      if (settings.autoPrintReceipt) {
+        window.setTimeout(() => {
+          window.print();
+        }, 350);
+      }
+    },
+    [cart, products, hasValidUrl, settings.appsScriptUrl, settings.autoPrintReceipt, showToast],
+  );
+
+  const handleAdjustStock = useCallback(
+    async (productId: string, delta: number, note: string) => {
+      const target = products.find((p) => p.id === productId);
+      if (!target) return;
+      const after = Math.max(0, target.stock + delta);
+      const actualDelta = after - target.stock;
+      if (actualDelta === 0) return;
+
+      const nowIso = new Date().toISOString();
+      const logType: StockLog['type'] = actualDelta > 0 ? 'Restok' : 'Koreksi';
+
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, stock: after, updatedAt: nowIso } : p)),
+      );
+      setStockLogs((prev) => [
+        {
+          id: `LOG-${Date.now()}-${productId}`,
+          createdAt: nowIso,
+          productId,
+          productName: target.name,
+          type: logType,
+          delta: actualDelta,
+          stockBefore: target.stock,
+          stockAfter: after,
+          reference: 'MANUAL',
+          note,
+        },
+        ...prev,
+      ]);
+
+      if (hasValidUrl) {
+        const res = await adjustStockInSheets(settings.appsScriptUrl, {
+          productId,
+          delta: actualDelta,
+          type: logType,
+          note,
+        });
+        if (!res.ok) {
+          showToast(`Stok diubah lokal, gagal kirim ke Sheets: ${res.error}`, 'error');
+        }
+      }
+    },
+    [products, hasValidUrl, settings.appsScriptUrl, showToast],
+  );
+
+  const handleSaveProduct = useCallback(
+    async (product: Product, isNew: boolean) => {
+      setProducts((prev) => {
+        if (isNew) return [...prev, product];
+        return prev.map((p) => (p.id === product.id ? product : p));
+      });
+      showToast(isNew ? `${product.name} ditambahkan.` : `${product.name} diperbarui.`);
+
+      if (hasValidUrl) {
+        const res = await saveProductInSheets(settings.appsScriptUrl, product);
+        if (!res.ok) {
+          showToast(`Disimpan lokal, gagal kirim ke Sheets: ${res.error}`, 'error');
+        }
+      }
+    },
+    [hasValidUrl, settings.appsScriptUrl, showToast],
+  );
+
+  const handleDeleteProduct = useCallback(
+    async (productId: string) => {
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      setCart((prev) => prev.filter((c) => c.productId !== productId));
+      showToast('Produk dihapus.');
+
+      if (hasValidUrl) {
+        const res = await deleteProductInSheets(settings.appsScriptUrl, productId);
+        if (!res.ok) {
+          showToast(`Dihapus lokal, gagal hapus di Sheets: ${res.error}`, 'error');
+        }
+      }
+    },
+    [hasValidUrl, settings.appsScriptUrl, showToast],
+  );
+
+  const handleVoidTransaction = useCallback(
+    async (transactionId: string) => {
+      const target = transactions.find((t) => t.id === transactionId);
+      if (!target || target.status === 'Batal') return;
+
+      const nowIso = new Date().toISOString();
+      const restoredLogs: StockLog[] = [];
+
+      setTransactions((prev) =>
+        prev.map((t) => (t.id === transactionId ? { ...t, status: 'Batal' } : t)),
+      );
+
+      setProducts((prev) =>
+        prev.map((p) => {
+          const item = target.items.find((i) => i.productId === p.id);
+          if (!item) return p;
+          const after = p.stock + item.qty;
+          restoredLogs.push({
+            id: `LOG-${Date.now()}-${p.id}`,
+            createdAt: nowIso,
+            productId: p.id,
+            productName: p.name,
+            type: 'Batal Transaksi',
+            delta: item.qty,
+            stockBefore: p.stock,
+            stockAfter: after,
+            reference: transactionId,
+            note: 'Pengembalian stok transaksi dibatalkan',
+          });
+          return { ...p, stock: after, updatedAt: nowIso };
+        }),
+      );
+
+      setStockLogs((prev) => [...restoredLogs, ...prev]);
+      showToast(`Transaksi ${transactionId} dibatalkan · Stok dikembalikan.`);
+
+      if (hasValidUrl && target.syncStatus === 'synced') {
+        const res = await voidTransactionInSheets(
+          settings.appsScriptUrl,
+          transactionId,
+          'Dibatalkan dari kasir',
+        );
+        if (!res.ok) {
+          showToast(`Gagal sinkron batal ke Sheets: ${res.error}`, 'error');
+        }
+      }
+    },
+    [transactions, hasValidUrl, settings.appsScriptUrl, showToast],
+  );
+
+  const handleSyncPendingQueue = useCallback(async () => {
+    if (!hasValidUrl) {
+      setView('pengaturan');
+      showToast('Isi URL Web App Apps Script di tab Pengaturan.', 'error');
+      return;
+    }
+    const queue = transactions.filter((t) => t.syncStatus === 'pending');
+    if (queue.length === 0) {
+      showToast('Tidak ada transaksi dalam antrean.');
+      return;
+    }
+
+    setIsSyncBusy(true);
+    let successCount = 0;
+    const syncedIds = new Set<string>();
+
+    for (const trx of queue) {
+      const res = await pushTransactionToSheets(settings.appsScriptUrl, trx);
+      if (res.ok) {
+        successCount += 1;
+        syncedIds.add(trx.id);
+      }
+    }
+
+    if (syncedIds.size > 0) {
+      setTransactions((prev) =>
+        prev.map((t) =>
+          syncedIds.has(t.id) ? { ...t, syncStatus: 'synced', syncError: undefined } : t,
+        ),
+      );
+      setSettings((prev) => ({ ...prev, lastSyncedAt: new Date().toISOString() }));
+    }
+
+    setIsSyncBusy(false);
+    if (successCount === queue.length) {
+      showToast(`${successCount} transaksi berhasil disinkronkan ke Sheets.`);
+    } else {
+      showToast(`${successCount} dari ${queue.length} transaksi terkirim.`, 'error');
+    }
+  }, [hasValidUrl, transactions, settings.appsScriptUrl, showToast]);
+
+  const handlePullFromSheets = useCallback(async () => {
+    if (!hasValidUrl) return;
+    setIsSyncBusy(true);
+    const res = await pullAllFromSheets(settings.appsScriptUrl);
+    setIsSyncBusy(false);
+    if (!res.ok) {
+      showToast(res.error || 'Gagal menarik data dari Sheets.', 'error');
+      return;
+    }
+    if (res.products && res.products.length > 0) {
+      setProducts(
+        res.products.map((p) => ({
+          ...p,
+          image: DEFAULT_IMAGE_BY_ID[p.id],
+          accentBg: DEFAULT_PRODUCTS.find((dp) => dp.id === p.id)?.accentBg || '#EEF0F3',
+        })),
+      );
+    }
+    if (res.transactions) {
+      setTransactions((prev) => {
+        const unsynced = prev.filter((t) => t.syncStatus !== 'synced');
+        const remoteIds = new Set(res.transactions!.map((r) => r.id));
+        const keptLocal = unsynced.filter((u) => !remoteIds.has(u.id));
+        return [...keptLocal, ...res.transactions!];
+      });
+    }
+    if (res.stockLogs) {
+      setStockLogs(res.stockLogs);
+    }
+    setSettings((prev) => ({ ...prev, lastSyncedAt: new Date().toISOString() }));
+    showToast('Data berhasil dimuat dari Google Sheets.');
+  }, [hasValidUrl, settings.appsScriptUrl, showToast]);
+
+  const handlePushProductsToSheets = useCallback(async () => {
+    if (!hasValidUrl) return;
+    setIsSyncBusy(true);
+    const res = await syncAllProductsToSheets(settings.appsScriptUrl, products);
+    setIsSyncBusy(false);
+    if (!res.ok) {
+      showToast(res.error || 'Gagal mengirim produk ke Sheets.', 'error');
+      return;
+    }
+    setSettings((prev) => ({ ...prev, lastSyncedAt: new Date().toISOString() }));
+    showToast(`${res.count ?? products.length} produk dikirim ke sheet Produk.`);
+  }, [hasValidUrl, settings.appsScriptUrl, products, showToast]);
+
+  const handleExportCsv = useCallback(() => {
+    if (transactions.length === 0) return;
+    const headers = [
+      'ID_Transaksi',
+      'Waktu',
+      'Pelanggan',
+      'Metode_Bayar',
+      'Subtotal',
+      'Diskon',
+      'Total',
+      'Uang_Bayar',
+      'Kembalian',
+      'Status',
+      'Sinkron',
+      'Item',
+    ];
+    const rows = transactions.map((t) => [
+      t.id,
+      t.createdAt,
+      `"${(t.customerName || '').replace(/"/g, '""')}"`,
+      t.paymentMethod,
+      t.subtotal,
+      t.discount,
+      t.total,
+      t.cashReceived,
+      t.changeAmount,
+      t.status,
+      t.syncStatus,
+      `"${t.items.map((i) => `${i.name} x${i.qty}`).join(', ').replace(/"/g, '""')}"`,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    downloadTextFile(
+      `transaksi-eskrim-caktu-${new Date().toISOString().slice(0, 10)}.csv`,
+      csv,
+      'text/csv;charset=utf-8',
+    );
+  }, [transactions]);
+
+  async function handleBannerInstallClick() {
+    if (!pwa.isInstalled && pwa.isInstallable) {
+      const accepted = await pwa.install();
+      if (accepted) {
+        showToast('Es Krim Cak TU berhasil dipasang di perangkat ini.');
+      }
+      return;
+    }
+    setInstallModalOpen(true);
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] text-[#101828]">
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-40 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-8 px-4 sm:h-16 sm:px-6">
+          {/* Zone 1: Single-line brand wordmark */}
+          <button
+            type="button"
+            onClick={() => setView('kasir')}
+            className="font-display text-lg font-bold tracking-tight text-[#101828] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Es Krim Cak TU
+          </button>
+
+          {/* Zone 2: 5 clean single-line navigation links */}
+          <nav className="hidden items-center gap-6 md:flex" aria-label="Navigasi utama">
+            {NAV_ITEMS.map((item) => {
+              const active = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setView(item.id)}
+                  className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active ? 'text-[#0F766E]' : 'text-[#475467] hover:text-[#101828]'
+                  }`}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="absolute -bottom-[21px] left-0 right-0 h-0.5 bg-[#0F766E]" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: 1 primary contextual action */}
+          <div className="flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setView('pengaturan')}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                view === 'pengaturan'
+                  ? 'bg-[#101828] text-white'
+                  : 'bg-[#0F766E] text-white hover:bg-[#0D655E]'
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Pengaturan{pendingCount > 0 ? ` (${pendingCount})` : ''}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="pb-28 md:pb-14">
+        {view === 'kasir' && (
+          <KasirView
+            products={products}
+            cart={cart}
+            onAddToCart={handleAddToCart}
+            onUpdateQty={handleUpdateQty}
+            onRemoveItem={handleRemoveItem}
+            onClearCart={handleClearCart}
+            onCheckout={handleCheckout}
+            isSubmitting={isSubmitting}
+            density={settings.density}
+            cardSize={settings.cardSize}
+            storeName={settings.storeName}
+            showInstallButton={!pwa.isInstalled}
+            onInstallClick={() => void handleBannerInstallClick()}
+            onOpenAgenda={() => setView('agenda')}
+            onOpenLaporan={() => setView('laporan')}
+          />
+        )}
+
+        {view === 'stok' && (
+          <StokView
+            products={products}
+            stockLogs={stockLogs}
+            onAdjustStock={(id, delta, note) => void handleAdjustStock(id, delta, note)}
+            onSaveProduct={(prod, isNew) => void handleSaveProduct(prod, isNew)}
+            onDeleteProduct={(id) => void handleDeleteProduct(id)}
+          />
+        )}
+
+        {view === 'laporan' && (
+          <LaporanView
+            transactions={transactions}
+            products={products}
+            dailyTarget={settings.dailyTarget}
+            onGoToKasir={() => setView('kasir')}
+          />
+        )}
+
+        {view === 'agenda' && (
+          <AgendaView
+            agendas={agendas}
+            onAddAgenda={handleAddAgenda}
+            onToggleDone={handleToggleAgendaDone}
+            onDeleteAgenda={handleDeleteAgenda}
+            onSendAgendaToWhatsApp={handleSendAgendaToWhatsApp}
+          />
+        )}
+
+        {view === 'riwayat' && (
+          <RiwayatView
+            transactions={transactions}
+            hasAppsScriptUrl={hasValidUrl}
+            isSyncingQueue={isSyncBusy}
+            onShowReceipt={(trx) => {
+              setCelebrateReceipt(trx.status === 'Selesai');
+              setActiveReceipt(trx);
+            }}
+            onVoidTransaction={(id) => void handleVoidTransaction(id)}
+            onSyncPendingQueue={() => void handleSyncPendingQueue()}
+            onExportCsv={handleExportCsv}
+          />
+        )}
+
+        {view === 'pengaturan' && (
+          <PengaturanView
+            settings={settings}
+            products={products}
+            transactions={transactions}
+            pendingCount={pendingCount}
+            isSyncBusy={isSyncBusy}
+            platform={pwa.platform}
+            platformLabel={pwa.platformLabel}
+            isInstallable={pwa.isInstallable}
+            isInstalled={pwa.isInstalled}
+            onInstallApp={() => {
+              void pwa.install().then((ok) => {
+                if (ok) showToast('Es Krim Cak TU berhasil dipasang di perangkat ini.');
+              });
+            }}
+            onOpenInstallGuide={() => setInstallModalOpen(true)}
+            onSaveSettings={(next) => setSettings(next)}
+            onPullFromSheets={handlePullFromSheets}
+            onPushProductsToSheets={handlePushProductsToSheets}
+            onSyncPendingQueue={handleSyncPendingQueue}
+            onGoToStok={() => setView('stok')}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation Bar (5 roomy items, 56px + safe area) */}
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#E4E7EC] bg-white/95 backdrop-blur-md pb-safe md:hidden"
+        aria-label="Navigasi bawah"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = view === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setView(item.id)}
+              className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                active ? 'text-[#0F766E]' : 'text-[#667085]'
+              }`}
+            >
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+              <span className="truncate max-w-full px-0.5">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Floating WhatsApp CTA connected directly to Calendar Agendas */}
+      <FloatingWhatsApp
+        isOpen={waOpen}
+        onToggle={() => setWaOpen((o) => !o)}
+        onClose={() => setWaOpen(false)}
+        settings={settings}
+        activeAgenda={waActiveAgenda}
+        upcomingAgendas={upcomingAgendas}
+        todayRevenue={todayQuickStats.revenue}
+        todayTrxCount={todayQuickStats.count}
+        onClearActiveAgenda={() => setWaActiveAgenda(null)}
+        onGoToAgenda={() => setView('agenda')}
+      />
+
+      {/* Multi-device PWA Install Guide Modal */}
+      <PWAInstallModal
+        open={installModalOpen}
+        platform={pwa.platform}
+        platformLabel={pwa.platformLabel}
+        isInstallable={pwa.isInstallable}
+        isInstalled={pwa.isInstalled}
+        onInstall={pwa.install}
+        onClose={() => setInstallModalOpen(false)}
+      />
+
+      {/* Offline Mode Indicator */}
+      <OfflineBanner />
+
+      {/* Printable Receipt Modal with Confetti Celebration Card */}
+      <ReceiptModal
+        transaction={activeReceipt}
+        settings={settings}
+        showCelebration={celebrateReceipt}
+        onClose={() => {
+          setActiveReceipt(null);
+          setCelebrateReceipt(false);
+        }}
+      />
+
+      {/* Lightweight Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-lg transition-opacity ${
+            toast.tone === 'error'
+              ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+              : 'border-[#101828]/10 bg-[#101828] text-white'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}
