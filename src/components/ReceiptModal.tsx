@@ -51,6 +51,7 @@ export function ReceiptModal({
             <ConfettiCelebrationCard
               title="Transaksi Berhasil!"
               totalAmount={transaction.total}
+              transactionId={transaction.id}
               subtitle="Kembalian telah dihitung dan stok produk dipotong otomatis."
               autoBurst
             />

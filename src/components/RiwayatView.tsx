@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, ReceiptText, RefreshCw, RotateCcw } from 'lucide-react';
 import { PaymentMethod, Transaction } from '../types/pos';
 import { formatDateTimeID, formatRupiah, getDateKey, getTodayKey } from '../lib/format';
+import { ConfettiCelebrationCard } from './ConfettiCelebrationCard';
 
 interface RiwayatViewProps {
   transactions: Transaction[];
@@ -49,6 +50,11 @@ export function RiwayatView({
     [transactions],
   );
 
+  const latestSuccess = useMemo(
+    () => transactions.find((t) => t.status === 'Selesai') || null,
+    [transactions],
+  );
+
   const filtered = useMemo(() => {
     return transactions.filter((t) => {
       const matchDate = dateScope === 'semua' || getDateKey(t.createdAt) === todayKey;
@@ -90,6 +96,21 @@ export function RiwayatView({
             <span>Ekspor CSV</span>
           </button>
         </div>
+      </div>
+
+      {/* Confetti Celebration Card for latest completed transaction */}
+      <div className="mt-6">
+        <ConfettiCelebrationCard
+          title={latestSuccess ? 'Transaksi Terakhir Berhasil!' : 'Siap Merayakan Penjualan!'}
+          totalAmount={latestSuccess?.total}
+          transactionId={latestSuccess?.id}
+          subtitle={
+            latestSuccess
+              ? `Pembayaran ${latestSuccess.paymentMethod} berhasil dicatat dan stok dipotong otomatis.`
+              : 'Setiap transaksi yang selesai di halaman Kasir akan dirayakan dengan konfeti warna-warni di sini dan di struk.'
+          }
+          autoBurst={false}
+        />
       </div>
 
       {/* Daily Summary Strip */}

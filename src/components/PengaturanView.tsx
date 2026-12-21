@@ -422,6 +422,84 @@ export function PengaturanView({
               </button>
             </div>
           </div>
+
+          <div className="rounded-xl border border-[#E4E7EC] bg-white p-5">
+            <h2 className="font-display text-base font-semibold text-[#101828]">
+              Saran Pengembangan Menjadi Toko Online
+            </h2>
+            <p className="mt-0.5 text-xs text-[#667085]">
+              Langkah bertahap agar web app Es Krim Cak TU siap menerima pesanan langsung dari
+              pelanggan di HP maupun PC.
+            </p>
+
+            <div className="mt-5 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="border-t border-[#EEF0F3] pt-3">
+                <p className="text-xs font-semibold text-[#0F766E]">Tahap 1 · Etalase &amp; Order WA</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#101828]">
+                  Pisahkan Halaman Pembeli &amp; Kasir
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475467]">
+                  Buat halaman depan khusus pelanggan (katalog, foto, harga, keranjang) dan kunci
+                  halaman kasir/laporan dengan login atau PIN agar data omzet aman.
+                </p>
+              </div>
+
+              <div className="border-t border-[#EEF0F3] pt-3">
+                <p className="text-xs font-semibold text-[#0F766E]">Tahap 1 · Logistik Dingin</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#101828]">
+                  Opsi Pick-Up, Ongkir &amp; Ice Gel
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475467]">
+                  Tambahkan pilihan ambil di toko atau kurir instan, estimasi ongkir per km, slot
+                  jam kirim, serta add-on ice gel / styrofoam box agar es krim tidak meleleh.
+                </p>
+              </div>
+
+              <div className="border-t border-[#EEF0F3] pt-3">
+                <p className="text-xs font-semibold text-[#0F766E]">Tahap 2 · Pembayaran</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#101828]">
+                  Checkout QRIS &amp; Payment Gateway
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475467]">
+                  Integrasikan Midtrans atau Xendit (QRIS, e-wallet, virtual account) sehingga status
+                  pesanan berubah ke Lunas otomatis begitu pembayaran masuk.
+                </p>
+              </div>
+
+              <div className="border-t border-[#EEF0F3] pt-3">
+                <p className="text-xs font-semibold text-[#475467]">Tahap 2 · Database Pusat</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#101828]">
+                  Upgrade dari Sheets ke Database Real-Time
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475467]">
+                  Saat pesanan online ramai, pindahkan stok &amp; transaksi ke database real-time
+                  (mis. Firestore atau PostgreSQL) agar dua pembeli tidak berebut stok terakhir.
+                </p>
+              </div>
+
+              <div className="border-t border-[#EEF0F3] pt-3">
+                <p className="text-xs font-semibold text-[#475467]">Tahap 3 · Pelacakan Order</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#101828]">
+                  Status Pesanan &amp; Notifikasi WA
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475467]">
+                  Tampilkan alur status (Menunggu Bayar → Disiapkan → Diantar → Selesai) dan kirim
+                  update otomatis ke WhatsApp pelanggan lengkap dengan struk digital.
+                </p>
+              </div>
+
+              <div className="border-t border-[#EEF0F3] pt-3">
+                <p className="text-xs font-semibold text-[#475467]">Tahap 3 · Pemasaran</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#101828]">
+                  Voucher, Paket Acara &amp; Poin Member
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475467]">
+                  Tambahkan kode promo, form pre-order paket ultah/hajatan yang langsung masuk ke
+                  tab Agenda, serta poin loyalitas berbasis nomor WhatsApp pelanggan.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
