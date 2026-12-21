@@ -1,4 +1,10 @@
 import { Product, ProductCategory, StoreSettings } from '../types/pos';
+import coneVanilaImg from '../assets/images/eskrim_cone_vanila_1797853529978.jpg';
+import cupCokelatImg from '../assets/images/eskrim_cup_cokelat_1797853531069.jpg';
+import cupStroberiImg from '../assets/images/eskrim_cup_stroberi_1797853530919.jpg';
+import cupMatchaImg from '../assets/images/eskrim_cup_matcha_1797853533101.jpg';
+import sundaeKaramelImg from '../assets/images/eskrim_sundae_karamel_1797853533118.jpg';
+import paketLiteranImg from '../assets/images/eskrim_paket_literan_1797853533518.jpg';
 
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
   'Cone',
@@ -35,7 +41,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     minStock: 10,
     unit: 'cone',
     active: true,
-    image: '/src/assets/images/eskrim_cone_vanila_1797853529978.jpg',
+    image: coneVanilaImg,
     accentBg: '#F1EFEA',
   },
   {
@@ -60,7 +66,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     minStock: 8,
     unit: 'cup',
     active: true,
-    image: '/src/assets/images/eskrim_cup_cokelat_1797853531069.jpg',
+    image: cupCokelatImg,
     accentBg: '#EDE8E4',
   },
   {
@@ -73,7 +79,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     minStock: 8,
     unit: 'cup',
     active: true,
-    image: '/src/assets/images/eskrim_cup_stroberi_1797853530919.jpg',
+    image: cupStroberiImg,
     accentBg: '#F5ECEE',
   },
   {
@@ -86,7 +92,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     minStock: 6,
     unit: 'cup',
     active: true,
-    image: '/src/assets/images/eskrim_cup_matcha_1797853533101.jpg',
+    image: cupMatchaImg,
     accentBg: '#EAF1EC',
   },
   {
@@ -99,7 +105,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     minStock: 6,
     unit: 'cup',
     active: true,
-    image: '/src/assets/images/eskrim_sundae_karamel_1797853533118.jpg',
+    image: sundaeKaramelImg,
     accentBg: '#F4EFE7',
   },
   {
@@ -124,7 +130,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     minStock: 4,
     unit: 'tub',
     active: true,
-    image: '/src/assets/images/eskrim_paket_literan_1797853533518.jpg',
+    image: paketLiteranImg,
     accentBg: '#EBECEF',
   },
   {

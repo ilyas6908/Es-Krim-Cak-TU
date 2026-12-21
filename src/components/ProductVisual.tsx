@@ -25,7 +25,9 @@ function getCategoryFallbackIcon(category: Product['category']) {
 }
 
 export function ProductVisual({ product, className = '' }: ProductVisualProps) {
-  const src = product.image !== undefined ? product.image : DEFAULT_IMAGE_BY_ID[product.id];
+  const rawSrc = product.image !== undefined ? product.image : DEFAULT_IMAGE_BY_ID[product.id];
+  const src =
+    rawSrc && rawSrc.startsWith('/src/assets/') ? `.${rawSrc}` : rawSrc;
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {

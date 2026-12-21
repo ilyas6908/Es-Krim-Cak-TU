@@ -40,3 +40,13 @@ npm run build
 2. Masuk ke [vercel.com](https://vercel.com), klik **Add New → Project**.
 3. Pilih repository GitHub **Es Krim Cak TU**, biarkan pengaturan Vite default (`npm run build`, output `dist`), lalu klik **Deploy**.
 4. File `vercel.json` sudah disertakan agar routing SPA dan service worker PWA berjalan lancar.
+
+## Deploy ke GitHub Pages
+
+Repository ini sudah dilengkapi workflow otomatis `.github/workflows/deploy.yml` dan konfigurasi path relatif (`base: './'`) agar tidak tampil blank putih di GitHub Pages.
+
+1. Push kode terbaru ke branch **`main`** di GitHub.
+2. Di halaman repository GitHub, buka **Settings → Pages**.
+3. Pada **Build and deployment → Source**, pilih **GitHub Actions** (jangan pilih *Deploy from a branch*, karena browser tidak bisa membaca file `src/main.tsx` secara langsung tanpa proses build).
+4. Tunggu workflow **Deploy to GitHub Pages** di tab **Actions** selesai hijau, lalu buka URL GitHub Pages Anda.
+

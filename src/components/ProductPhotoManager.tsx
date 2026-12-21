@@ -47,7 +47,13 @@ function compressImageToDataUrl(file: File, maxWidth = 640, quality = 0.78): Pro
 function isValidImageUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/src/assets/')) return true;
+  if (
+    trimmed.startsWith('/src/assets/') ||
+    trimmed.startsWith('./src/assets/') ||
+    trimmed.startsWith('./assets/')
+  ) {
+    return true;
+  }
   if (trimmed.startsWith('data:image/')) return true;
   try {
     const parsed = new URL(trimmed);

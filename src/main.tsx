@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
 // Global Google Maps Platform quota & auth error listeners
@@ -17,7 +18,23 @@ console.error = (...args: unknown[]) => {
 };
 
 if ('serviceWorker' in navigator) {
-  registerSW({ immediate: true });
+  try {
+    registerSW({
+      immediate: true,
+      onRegisterError() {
+        // Do not crash app on hosts where SW registration is blocked or unavailable
+      },
+    });
+  } catch {
+    // Ignore SW bootstrap failure
+  }
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  createRoot(rootEl).render(
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>,
+  );
+}

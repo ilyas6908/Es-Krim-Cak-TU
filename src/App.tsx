@@ -102,21 +102,26 @@ const NAV_ITEMS: { id: AppView; label: string; icon: typeof Store }[] = [
 
 export default function App() {
   const [view, setView] = useState<AppView>('kasir');
-  const [products, setProducts] = useState<Product[]>(() =>
-    loadJson<Product[]>(STORAGE_KEYS.products, DEFAULT_PRODUCTS).map((p) => ({
+  const [products, setProducts] = useState<Product[]>(() => {
+    const raw = loadJson<unknown>(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+    const list = Array.isArray(raw) ? (raw as Product[]) : DEFAULT_PRODUCTS;
+    return list.map((p) => ({
       ...p,
       image: p.image !== undefined ? p.image : DEFAULT_IMAGE_BY_ID[p.id],
-    })),
-  );
-  const [transactions, setTransactions] = useState<Transaction[]>(() =>
-    loadJson<Transaction[]>(STORAGE_KEYS.transactions, []),
-  );
-  const [stockLogs, setStockLogs] = useState<StockLog[]>(() =>
-    loadJson<StockLog[]>(STORAGE_KEYS.stockLogs, []),
-  );
-  const [agendas, setAgendas] = useState<AgendaItem[]>(() =>
-    loadJson<AgendaItem[]>(STORAGE_KEYS.agendas, []),
-  );
+    }));
+  });
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    const raw = loadJson<unknown>(STORAGE_KEYS.transactions, []);
+    return Array.isArray(raw) ? (raw as Transaction[]) : [];
+  });
+  const [stockLogs, setStockLogs] = useState<StockLog[]>(() => {
+    const raw = loadJson<unknown>(STORAGE_KEYS.stockLogs, []);
+    return Array.isArray(raw) ? (raw as StockLog[]) : [];
+  });
+  const [agendas, setAgendas] = useState<AgendaItem[]>(() => {
+    const raw = loadJson<unknown>(STORAGE_KEYS.agendas, []);
+    return Array.isArray(raw) ? (raw as AgendaItem[]) : [];
+  });
   const [settings, setSettings] = useState<StoreSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...loadJson<Partial<StoreSettings>>(STORAGE_KEYS.settings, {}),
