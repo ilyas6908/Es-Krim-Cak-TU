@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import { Check, Copy, CreditCard, Maximize2, Minus, Plus, QrCode, Trash2, X } from 'lucide-react';
 import { CartItem, PaymentMethod, Product, StoreSettings } from '../types/pos';
 import { formatRupiah } from '../lib/format';
+import { buildDynamicQrisPayload } from '../lib/qris';
 
 interface CartPanelProps {
   cart: CartItem[];
@@ -50,9 +52,10 @@ export function CartPanel({
   const [cashInput, setCashInput] = useState('');
   const [copiedField, setCopiedField] = useState<'nmid' | 'bank' | null>(null);
   const [qrZoomOpen, setQrZoomOpen] = useState(false);
+  const [dynamicQrDataUrl, setDynamicQrDataUrl] = useState<string>('');
 
   const hasQrisInfo = Boolean(
-    settings?.qrisNmid?.trim() || settings?.qrisImageDataUrl,
+    settings?.qrisNmid?.trim() || settings?.qrisImageDataUrl || settings?.qrisStaticPayload?.trim(),
   );
   const hasBankInfo = Boolean(settings?.bankAccountNumber?.trim());
 
@@ -79,6 +82,39 @@ export function CartPanel({
   }, [discountInput, subtotal]);
 
   const total = Math.max(0, subtotal - discount);
+
+  const activeDynamicPayload = useMemo(() => {
+    if (paymentMethod !== 'QRIS' || total <= 0) return null;
+    const raw = settings?.qrisStaticPayload?.trim() || '';
+    if (!raw) return null;
+    return buildDynamicQrisPayload(raw, total);
+  }, [paymentMethod, total, settings?.qrisStaticPayload]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeDynamicPayload) {
+      setDynamicQrDataUrl('');
+      return;
+    }
+    QRCode.toDataURL(activeDynamicPayload, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 480,
+      color: { dark: '#000000', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setDynamicQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setDynamicQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDynamicPayload]);
+
+  const effectiveQrImageUrl = dynamicQrDataUrl || settings?.qrisImageDataUrl || '';
+  const isDynamicQrActive = Boolean(dynamicQrDataUrl);
 
   const cashReceived = useMemo(() => {
     if (paymentMethod !== 'Tunai') return total;
@@ -402,7 +438,7 @@ export function CartPanel({
           <div className="mt-3 rounded-xl border border-[#CCFBF1] bg-[#F0FDFA] p-3">
             {hasQrisInfo ? (
               <div className="flex items-start gap-3">
-                {settings?.qrisImageDataUrl && (
+                {effectiveQrImageUrl && (
                   <button
                     type="button"
                     onClick={() => setQrZoomOpen(true)}
@@ -410,8 +446,8 @@ export function CartPanel({
                     className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E4E7EC] bg-white p-1 cursor-pointer"
                   >
                     <img
-                      src={settings.qrisImageDataUrl}
-                      alt="Kode QRIS toko"
+                      src={effectiveQrImageUrl}
+                      alt={isDynamicQrActive ? 'Kode QRIS dinamis sesuai nominal' : 'Kode QRIS toko'}
                       className="h-full w-full object-contain"
                     />
                     <span className="absolute bottom-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded bg-[#101828]/75 text-white">
@@ -426,6 +462,11 @@ export function CartPanel({
                       {settings?.qrisMerchantName?.trim() || settings?.storeName || 'QRIS Toko'}
                     </span>
                   </div>
+                  {isDynamicQrActive && (
+                    <p className="mt-0.5 text-[10px] font-semibold text-[#047857]">
+                      Dinamis · Nominal otomatis {formatRupiah(total)}
+                    </p>
+                  )}
                   {settings?.qrisNmid?.trim() && (
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="truncate font-mono text-[11px] text-[#344054]">
@@ -452,9 +493,15 @@ export function CartPanel({
                     </div>
                   )}
                   <p className="mt-1 text-[11px] text-[#475467]">
-                    Scan &amp; pastikan pembayaran <strong>{formatRupiah(total)}</strong> masuk.
+                    {isDynamicQrActive
+                      ? 'Pelanggan tinggal scan, nominal langsung terisi pas.'
+                      : (
+                        <>
+                          Scan &amp; pastikan pembayaran <strong>{formatRupiah(total)}</strong> masuk.
+                        </>
+                      )}
                   </p>
-                  {settings?.qrisImageDataUrl && (
+                  {effectiveQrImageUrl && (
                     <button
                       type="button"
                       onClick={() => setQrZoomOpen(true)}
@@ -557,9 +604,9 @@ export function CartPanel({
       </div>
 
       {/* Enlarged QRIS Modal for easy customer scanning */}
-      {qrZoomOpen && settings?.qrisImageDataUrl && (
+      {qrZoomOpen && effectiveQrImageUrl && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-label="Kode QRIS Pembayaran"
@@ -571,9 +618,9 @@ export function CartPanel({
             <div className="flex items-center justify-between gap-2 border-b border-[#EEF0F3] pb-3">
               <div className="text-left min-w-0">
                 <p className="font-display text-base font-bold text-[#101828] truncate">
-                  {settings.qrisMerchantName?.trim() || settings.storeName}
+                  {settings?.qrisMerchantName?.trim() || settings?.storeName || 'QRIS Toko'}
                 </p>
-                {settings.qrisNmid?.trim() && (
+                {settings?.qrisNmid?.trim() && (
                   <p className="font-mono text-[11px] text-[#667085] truncate">
                     NMID: {settings.qrisNmid.trim()}
                   </p>
@@ -590,12 +637,14 @@ export function CartPanel({
             </div>
             <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white p-3">
               <img
-                src={settings.qrisImageDataUrl}
+                src={effectiveQrImageUrl}
                 alt="Kode QRIS pembayaran diperbesar"
                 className="mx-auto max-h-[340px] w-full object-contain"
               />
             </div>
-            <p className="mt-3 text-xs text-[#667085]">Total Tagihan</p>
+            <p className="mt-3 text-xs text-[#667085]">
+              {isDynamicQrActive ? 'QRIS Dinamis · Nominal Otomatis' : 'Total Tagihan'}
+            </p>
             <p className="font-mono text-2xl font-bold text-[#0F766E] tabular-nums">
               {formatRupiah(total)}
             </p>

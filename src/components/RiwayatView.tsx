@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, ReceiptText, RefreshCw, RotateCcw } from 'lucide-react';
+import { ClipboardCheck, Download, ReceiptText, RefreshCw, RotateCcw } from 'lucide-react';
 import { PaymentMethod, Transaction } from '../types/pos';
 import { formatDateTimeID, formatRupiah, getDateKey, getTodayKey } from '../lib/format';
 import { ConfettiCelebrationCard } from './ConfettiCelebrationCard';
@@ -12,6 +12,7 @@ interface RiwayatViewProps {
   onVoidTransaction: (transactionId: string) => void;
   onSyncPendingQueue: () => void;
   onExportCsv: () => void;
+  onOpenShiftModal: () => void;
 }
 
 export function RiwayatView({
@@ -22,6 +23,7 @@ export function RiwayatView({
   onVoidTransaction,
   onSyncPendingQueue,
   onExportCsv,
+  onOpenShiftModal,
 }: RiwayatViewProps) {
   const [dateScope, setDateScope] = useState<'hari_ini' | 'semua'>('hari_ini');
   const [methodFilter, setMethodFilter] = useState<'Semua' | PaymentMethod>('Semua');
@@ -86,6 +88,14 @@ export function RiwayatView({
               <span>Sinkron {pendingCount} Antrean</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={onOpenShiftModal}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#101828] px-4 text-sm font-semibold text-white hover:bg-[#1D2939] whitespace-nowrap cursor-pointer"
+          >
+            <ClipboardCheck className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+            <span>Tutup Shift</span>
+          </button>
           <button
             type="button"
             onClick={onExportCsv}

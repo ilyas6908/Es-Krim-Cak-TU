@@ -31,6 +31,7 @@ export interface Product {
   name: string;
   category: ProductCategory;
   price: number;
+  costPrice?: number;
   stock: number;
   minStock: number;
   unit: string;
@@ -54,6 +55,7 @@ export interface TransactionItem {
   name: string;
   category: string;
   price: number;
+  costPrice?: number;
   qty: number;
   subtotal: number;
 }
@@ -108,7 +110,27 @@ export interface StoreSettings {
   qrisMerchantName?: string;
   qrisNmid?: string;
   qrisImageDataUrl?: string;
+  qrisStaticPayload?: string;
   bankName?: string;
   bankAccountNumber?: string;
   bankAccountHolder?: string;
 }
+
+export interface ShiftRecord {
+  id: string;
+  dateKey: string;
+  closedAt: string;
+  cashierName: string;
+  openingCash: number;
+  cashSales: number;
+  qrisSales: number;
+  transferSales: number;
+  totalSales: number;
+  totalDiscount: number;
+  transactionCount: number;
+  expectedDrawerCash: number;
+  actualDrawerCash: number;
+  difference: number;
+  note: string;
+}
+

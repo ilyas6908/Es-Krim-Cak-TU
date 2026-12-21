@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { StoreSettings } from '../types/pos';
+import { isValidQrisPayload } from '../lib/qris';
 
 interface PaymentSettingsManagerProps {
   settings: StoreSettings;
@@ -57,8 +58,12 @@ export function PaymentSettingsManager({
     settings.qrisMerchantName || settings.storeName || '',
   );
   const [qrisNmid, setQrisNmid] = useState(settings.qrisNmid || '');
+  const [qrisStaticPayload, setQrisStaticPayload] = useState(settings.qrisStaticPayload || '');
   const [qrisImageDataUrl, setQrisImageDataUrl] = useState(settings.qrisImageDataUrl || '');
   const [qrisSaved, setQrisSaved] = useState(false);
+
+  const trimmedPayload = qrisStaticPayload.trim();
+  const payloadValid = trimmedPayload.length > 0 && isValidQrisPayload(trimmedPayload);
 
   const [bankName, setBankName] = useState(settings.bankName || '');
   const [bankAccountNumber, setBankAccountNumber] = useState(settings.bankAccountNumber || '');
@@ -94,15 +99,28 @@ export function PaymentSettingsManager({
   }
 
   function handleSaveQris() {
+    if (trimmedPayload && !payloadValid) {
+      onNotify?.(
+        'Format payload QRIS statis belum valid (harus diawali 000201 dan memiliki CRC).',
+        'error',
+      );
+      return;
+    }
     onSaveSettings({
       ...settings,
       qrisMerchantName: qrisMerchantName.trim(),
       qrisNmid: qrisNmid.trim().toUpperCase(),
+      qrisStaticPayload: trimmedPayload,
       qrisImageDataUrl,
     });
     setQrisNmid((prev) => prev.trim().toUpperCase());
     setQrisSaved(true);
-    onNotify?.('Pengaturan QRIS berhasil disimpan.', 'success');
+    onNotify?.(
+      trimmedPayload
+        ? 'QRIS Dinamis otomatis berhasil diaktifkan & disimpan.'
+        : 'Pengaturan QRIS berhasil disimpan.',
+      'success',
+    );
     window.setTimeout(() => setQrisSaved(false), 2000);
   }
 
@@ -178,6 +196,38 @@ export function PaymentSettingsManager({
             <p className="mt-1 text-[11px] text-[#667085]">
               Tertera di bawah kode QRIS dari penyedia Anda (bank, GoPay Merchant, ShopeePay, OVO,
               DANA, atau LinkAja).
+            </p>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="qris-payload"
+                className="block text-xs font-semibold text-[#344054]"
+              >
+                Payload QRIS Statis (Opsional · QRIS Dinamis)
+              </label>
+              {trimmedPayload && (
+                <span
+                  className={`text-[11px] font-semibold ${
+                    payloadValid ? 'text-[#0F766E]' : 'text-[#DC2626]'
+                  }`}
+                >
+                  {payloadValid ? 'Valid · Dinamis aktif' : 'Format belum valid'}
+                </span>
+              )}
+            </div>
+            <textarea
+              id="qris-payload"
+              rows={3}
+              value={qrisStaticPayload}
+              onChange={(e) => setQrisStaticPayload(e.target.value)}
+              placeholder="Tempel teks hasil scan QRIS Anda (diawali 000201...)"
+              className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 font-mono text-[11px] leading-relaxed text-[#101828] placeholder:font-sans placeholder:text-xs placeholder:text-[#98A2B3] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
+            />
+            <p className="mt-1 text-[11px] text-[#667085]">
+              Jika diisi, aplikasi otomatis mengubah QRIS statis menjadi{' '}
+              <strong>QRIS Dinamis dengan nominal tagihan pas</strong> setiap kali transaksi.
             </p>
           </div>
 

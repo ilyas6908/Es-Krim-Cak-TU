@@ -20,6 +20,7 @@ import {
   CartItem,
   PaymentMethod,
   Product,
+  ShiftRecord,
   StockLog,
   StoreSettings,
   Transaction,
@@ -54,9 +55,24 @@ import { PWAInstallModal } from './components/PWAInstallModal';
 import { OfflineBanner } from './components/OfflineBanner';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { StoreMapModal } from './components/StoreMapModal';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { OwnerLoginView } from './components/OwnerLoginView';
 import { OnboardingTourModal } from './components/OnboardingTourWidget';
+import { TutupShiftModal } from './components/TutupShiftModal';
 import { loadOwnerSession, saveOwnerSession } from './lib/ownerAuth';
+import { auth, googleProvider } from './lib/firebase';
+import {
+  deleteProductFromCloud,
+  pullCloudStoreOnce,
+  pushProductToCloud,
+  pushShiftToCloud,
+  pushStoreSettingsToCloud,
+  pushTransactionToCloud,
+  subscribeToCloudStore,
+  updateProductStockInCloud,
+  uploadAllLocalDataToCloud,
+  voidTransactionInCloud,
+} from './lib/cloudSync';
 
 const STORAGE_KEYS = {
   products: 'caktu_pos_products_v1',
@@ -64,6 +80,7 @@ const STORAGE_KEYS = {
   stockLogs: 'caktu_pos_stock_logs_v1',
   settings: 'caktu_pos_settings_v1',
   agendas: 'caktu_pos_agendas_v1',
+  shifts: 'caktu_pos_shifts_v1',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -130,6 +147,10 @@ export default function App() {
     const raw = loadJson<unknown>(STORAGE_KEYS.agendas, []);
     return Array.isArray(raw) ? (raw as AgendaItem[]) : [];
   });
+  const [shifts, setShifts] = useState<ShiftRecord[]>(() => {
+    const raw = loadJson<unknown>(STORAGE_KEYS.shifts, []);
+    return Array.isArray(raw) ? (raw as ShiftRecord[]) : [];
+  });
   const [settings, setSettings] = useState<StoreSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...loadJson<Partial<StoreSettings>>(STORAGE_KEYS.settings, {}),
@@ -144,9 +165,19 @@ export default function App() {
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [storeMapOpen, setStoreMapOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{ tab: SettingsTab; key: number } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => loadOwnerSession());
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudAuthReady, setCloudAuthReady] = useState(false);
+  const [cloudLiveSyncEnabled, setCloudLiveSyncEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('caktu_cloud_live_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [waOpen, setWaOpen] = useState(false);
   const [waActiveAgenda, setWaActiveAgenda] = useState<AgendaItem | null>(null);
   const [toast, setToast] = useState<{
@@ -156,6 +187,22 @@ export default function App() {
   } | null>(null);
 
   const pwa = usePWAInstall();
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setCloudUser(u);
+      setCloudAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('caktu_cloud_live_v1', String(cloudLiveSyncEnabled));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [cloudLiveSyncEnabled]);
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -193,8 +240,54 @@ export default function App() {
   }, [agendas]);
 
   useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.shifts, JSON.stringify(shifts));
+  }, [shifts]);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
   }, [settings]);
+
+  // Live Firestore real-time subscription (gated on authReady, verified user, and toggle)
+  const cloudUid = cloudUser?.uid;
+  const cloudVerified = Boolean(cloudUser?.emailVerified);
+  useEffect(() => {
+    if (!cloudAuthReady || !cloudUid || !cloudVerified || !cloudLiveSyncEnabled) return;
+    let unsub: (() => void) | undefined;
+    try {
+      unsub = subscribeToCloudStore(cloudUid, {
+        onSettings: (patch) => {
+          setSettings((prev) => ({ ...prev, ...patch }));
+        },
+        onProducts: (remoteProducts) => {
+          setProducts((prev) => {
+            const localById = new Map<string, Product>(prev.map((lp) => [lp.id, lp]));
+            return remoteProducts.map((p) => {
+              const local = localById.get(p.id);
+              return {
+                ...p,
+                image: local?.image !== undefined ? local.image : DEFAULT_IMAGE_BY_ID[p.id],
+                accentBg:
+                  local?.accentBg ||
+                  DEFAULT_PRODUCTS.find((dp) => dp.id === p.id)?.accentBg ||
+                  '#EEF0F3',
+              };
+            });
+          });
+        },
+        onTransactions: (remoteTrx) => {
+          setTransactions(remoteTrx);
+        },
+        onShifts: (remoteShifts) => {
+          setShifts(remoteShifts);
+        },
+      });
+    } catch (err) {
+      console.error('Cloud listener error:', err);
+    }
+    return () => {
+      unsub?.();
+    };
+  }, [cloudAuthReady, cloudUid, cloudVerified, cloudLiveSyncEnabled]);
 
   const hasValidUrl = useMemo(
     () => isValidAppsScriptUrl(settings.appsScriptUrl),
@@ -363,14 +456,18 @@ export default function App() {
       const nowIso = new Date().toISOString();
       const trxId = generateTransactionId();
 
-      const trxItems = cart.map((i) => ({
-        productId: i.productId,
-        name: i.name,
-        category: i.category,
-        price: i.price,
-        qty: i.qty,
-        subtotal: i.price * i.qty,
-      }));
+      const trxItems = cart.map((i) => {
+        const prod = products.find((p) => p.id === i.productId);
+        return {
+          productId: i.productId,
+          name: i.name,
+          category: i.category,
+          price: i.price,
+          costPrice: prod?.costPrice,
+          qty: i.qty,
+          subtotal: i.price * i.qty,
+        };
+      });
 
       const newTrx: Transaction = {
         id: trxId,
@@ -415,6 +512,18 @@ export default function App() {
 
       let finalTrx = newTrx;
 
+      if (cloudUser && cloudUser.emailVerified) {
+        void pushTransactionToCloud(cloudUser.uid, newTrx).catch(() => {
+          showToast('Transaksi tersimpan lokal, gagal sinkron ke Cloud.', 'error');
+        });
+        for (const sold of cart) {
+          const updated = nextProducts.find((p) => p.id === sold.productId);
+          if (updated) {
+            void updateProductStockInCloud(cloudUser.uid, updated.id, updated.stock).catch(() => {});
+          }
+        }
+      }
+
       if (hasValidUrl) {
         const res = await pushTransactionToSheets(settings.appsScriptUrl, newTrx);
         if (res.ok) {
@@ -440,7 +549,7 @@ export default function App() {
       setActiveReceipt(finalTrx);
       setIsSubmitting(false);
     },
-    [cart, products, hasValidUrl, settings.appsScriptUrl, settings.autoPrintReceipt, showToast],
+    [cart, products, hasValidUrl, settings.appsScriptUrl, settings.autoPrintReceipt, cloudUser, showToast],
   );
 
   const handleAdjustStock = useCallback(
@@ -473,6 +582,10 @@ export default function App() {
         ...prev,
       ]);
 
+      if (cloudUser && cloudUser.emailVerified) {
+        void updateProductStockInCloud(cloudUser.uid, productId, after).catch(() => {});
+      }
+
       if (hasValidUrl) {
         const res = await adjustStockInSheets(settings.appsScriptUrl, {
           productId,
@@ -495,7 +608,7 @@ export default function App() {
         );
       }
     },
-    [products, hasValidUrl, settings.appsScriptUrl, showToast],
+    [products, hasValidUrl, settings.appsScriptUrl, cloudUser, showToast],
   );
 
   const handleSaveProduct = useCallback(
@@ -506,6 +619,10 @@ export default function App() {
       });
       showToast(isNew ? `${product.name} ditambahkan.` : `${product.name} diperbarui.`);
 
+      if (cloudUser && cloudUser.emailVerified) {
+        void pushProductToCloud(cloudUser.uid, product).catch(() => {});
+      }
+
       if (hasValidUrl) {
         const res = await saveProductInSheets(settings.appsScriptUrl, product);
         if (!res.ok) {
@@ -513,7 +630,7 @@ export default function App() {
         }
       }
     },
-    [hasValidUrl, settings.appsScriptUrl, showToast],
+    [hasValidUrl, settings.appsScriptUrl, cloudUser, showToast],
   );
 
   const handleUpdateProductImage = useCallback(
@@ -541,6 +658,10 @@ export default function App() {
       setCart((prev) => prev.filter((c) => c.productId !== productId));
       showToast('Produk dihapus.');
 
+      if (cloudUser && cloudUser.emailVerified) {
+        void deleteProductFromCloud(cloudUser.uid, productId).catch(() => {});
+      }
+
       if (hasValidUrl) {
         const res = await deleteProductInSheets(settings.appsScriptUrl, productId);
         if (!res.ok) {
@@ -548,7 +669,7 @@ export default function App() {
         }
       }
     },
-    [hasValidUrl, settings.appsScriptUrl, showToast],
+    [hasValidUrl, settings.appsScriptUrl, cloudUser, showToast],
   );
 
   const handleVoidTransaction = useCallback(
@@ -587,6 +708,20 @@ export default function App() {
       setStockLogs((prev) => [...restoredLogs, ...prev]);
       showToast(`Transaksi ${transactionId} dibatalkan · Stok dikembalikan.`);
 
+      if (cloudUser && cloudUser.emailVerified) {
+        void voidTransactionInCloud(cloudUser.uid, transactionId).catch(() => {});
+        for (const item of target.items) {
+          const currentProd = products.find((p) => p.id === item.productId);
+          if (currentProd) {
+            void updateProductStockInCloud(
+              cloudUser.uid,
+              currentProd.id,
+              currentProd.stock + item.qty,
+            ).catch(() => {});
+          }
+        }
+      }
+
       if (hasValidUrl && target.syncStatus === 'synced') {
         const res = await voidTransactionInSheets(
           settings.appsScriptUrl,
@@ -598,7 +733,7 @@ export default function App() {
         }
       }
     },
-    [transactions, hasValidUrl, settings.appsScriptUrl, showToast],
+    [transactions, products, hasValidUrl, settings.appsScriptUrl, cloudUser, showToast],
   );
 
   const handleSyncPendingQueue = useCallback(async () => {
@@ -766,6 +901,79 @@ export default function App() {
     setOwnerUnlocked(true);
     showToast('Berhasil masuk sebagai Pemilik Toko.', 'success');
   }, [showToast]);
+
+  const handleCloudSignIn = useCallback(async () => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      showToast(`Masuk sebagai ${cred.user.displayName || cred.user.email}.`, 'success');
+    } catch {
+      showToast('Login Google dibatalkan atau gagal di browser ini.', 'error');
+    }
+  }, [showToast]);
+
+  const handleCloudSignOut = useCallback(async () => {
+    try {
+      await signOut(auth);
+      showToast('Keluar dari akun Cloud Firebase.', 'info');
+    } catch {
+      showToast('Gagal keluar dari akun Cloud.', 'error');
+    }
+  }, [showToast]);
+
+  const handleCloudUploadAll = useCallback(async () => {
+    if (!cloudUser || !cloudUser.emailVerified) return;
+    setIsSyncBusy(true);
+    try {
+      const res = await uploadAllLocalDataToCloud(cloudUser.uid, {
+        settings,
+        products,
+        transactions,
+        shifts,
+      });
+      showToast(
+        `Berhasil unggah ke Cloud: ${res.products} produk, ${res.transactions} transaksi, ${res.shifts} shift.`,
+        'success',
+      );
+    } catch {
+      showToast('Gagal mengunggah data ke Cloud. Periksa koneksi atau kuota Firebase.', 'error');
+    } finally {
+      setIsSyncBusy(false);
+    }
+  }, [cloudUser, settings, products, transactions, shifts, showToast]);
+
+  const handleCloudPullOnce = useCallback(async () => {
+    if (!cloudUser || !cloudUser.emailVerified) return;
+    setIsSyncBusy(true);
+    try {
+      const snap = await pullCloudStoreOnce(cloudUser.uid);
+      if (snap.settingsPatch) {
+        setSettings((prev) => ({ ...prev, ...snap.settingsPatch }));
+      }
+      if (snap.products && snap.products.length > 0) {
+        setProducts((prev) => {
+          const localById = new Map<string, Product>(prev.map((lp) => [lp.id, lp]));
+          return snap.products!.map((p) => {
+            const local = localById.get(p.id);
+            return {
+              ...p,
+              image: local?.image !== undefined ? local.image : DEFAULT_IMAGE_BY_ID[p.id],
+              accentBg:
+                local?.accentBg ||
+                DEFAULT_PRODUCTS.find((dp) => dp.id === p.id)?.accentBg ||
+                '#EEF0F3',
+            };
+          });
+        });
+      }
+      if (snap.transactions) setTransactions(snap.transactions);
+      if (snap.shifts) setShifts(snap.shifts);
+      showToast('Data terbaru berhasil ditarik dari Cloud.', 'success');
+    } catch {
+      showToast('Gagal menarik data dari Cloud.', 'error');
+    } finally {
+      setIsSyncBusy(false);
+    }
+  }, [cloudUser, showToast]);
 
   const handleLockOwner = useCallback(() => {
     saveOwnerSession(false);
@@ -960,6 +1168,7 @@ export default function App() {
                 onVoidTransaction={(id) => void handleVoidTransaction(id)}
                 onSyncPendingQueue={() => void handleSyncPendingQueue()}
                 onExportCsv={handleExportCsv}
+                onOpenShiftModal={() => setShiftModalOpen(true)}
               />
             )}
 
@@ -980,7 +1189,12 @@ export default function App() {
                   });
                 }}
                 onOpenInstallGuide={() => setInstallModalOpen(true)}
-                onSaveSettings={(next) => setSettings(next)}
+                onSaveSettings={(next) => {
+                  setSettings(next);
+                  if (cloudUser && cloudUser.emailVerified) {
+                    void pushStoreSettingsToCloud(cloudUser.uid, next).catch(() => {});
+                  }
+                }}
                 onPullFromSheets={handlePullFromSheets}
                 onPushProductsToSheets={handlePushProductsToSheets}
                 onSyncPendingQueue={handleSyncPendingQueue}
@@ -991,6 +1205,15 @@ export default function App() {
                 onSavedToast={(msg) => showToast(msg, 'success')}
                 onNotify={showToast}
                 onLockOwner={handleLockOwner}
+                cloudUser={cloudUser}
+                cloudAuthReady={cloudAuthReady}
+                cloudLiveSyncEnabled={cloudLiveSyncEnabled}
+                cloudShiftCount={shifts.length}
+                onCloudSignIn={handleCloudSignIn}
+                onCloudSignOut={handleCloudSignOut}
+                onToggleCloudLiveSync={setCloudLiveSyncEnabled}
+                onCloudUploadAll={handleCloudUploadAll}
+                onCloudPullOnce={handleCloudPullOnce}
               />
             )}
           </>
@@ -1078,6 +1301,22 @@ export default function App() {
         open={tourOpen}
         onClose={() => setTourOpen(false)}
         onComplete={() => showToast('Tur panduan fitur pemula selesai!', 'success')}
+      />
+
+      {/* Tutup Shift Kasir Modal */}
+      <TutupShiftModal
+        open={shiftModalOpen}
+        onClose={() => setShiftModalOpen(false)}
+        transactions={transactions}
+        shifts={shifts}
+        settings={settings}
+        onSaveShift={(record) => {
+          setShifts((prev) => [record, ...prev].slice(0, 120));
+          if (cloudUser && cloudUser.emailVerified) {
+            void pushShiftToCloud(cloudUser.uid, record).catch(() => {});
+          }
+        }}
+        onNotify={showToast}
       />
 
       {/* Offline Mode Indicator */}

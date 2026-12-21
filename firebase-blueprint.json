@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "StoreProfile": {
+      "title": "StoreProfile",
+      "description": "Public-free store settings and payment metadata scoped to the owner userId (no base64 blobs).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 240 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "receiptFooter": { "type": "string", "maxLength": 240 },
+        "qrisMerchantName": { "type": "string", "maxLength": 100 },
+        "qrisNmid": { "type": "string", "maxLength": 64 },
+        "qrisStaticPayload": { "type": "string", "maxLength": 1024 },
+        "bankName": { "type": "string", "maxLength": 60 },
+        "bankAccountNumber": { "type": "string", "maxLength": 60 },
+        "bankAccountHolder": { "type": "string", "maxLength": 100 },
+        "dailyTarget": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "storeName", "dailyTarget", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Ice cream catalog product record with optional HPP costPrice.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Cone", "Cup", "Sundae", "Paket", "Topping"] },
+        "price": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "sku", "name", "category", "price", "stock", "minStock", "unit", "active", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "POS sale transaction record with terminal void status lock.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 240 },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "QRIS", "Transfer"] },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "cashReceived": { "type": "number" },
+        "changeAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Selesai", "Batal"] },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "createdAtIso", "paymentMethod", "subtotal", "discount", "total", "cashReceived", "changeAmount", "status", "items", "createdAt", "updatedAt"]
+    },
+    "ShiftRecord": {
+      "title": "ShiftRecord",
+      "description": "Cashier shift close reconciliation summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "closedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "cashierName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "openingCash": { "type": "number" },
+        "cashSales": { "type": "number" },
+        "qrisSales": { "type": "number" },
+        "transferSales": { "type": "number" },
+        "totalSales": { "type": "number" },
+        "totalDiscount": { "type": "number" },
+        "transactionCount": { "type": "number" },
+        "expectedDrawerCash": { "type": "number" },
+        "actualDrawerCash": { "type": "number" },
+        "difference": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "dateKey", "closedAtIso", "cashierName", "openingCash", "cashSales", "qrisSales", "transferSales", "totalSales", "totalDiscount", "transactionCount", "expectedDrawerCash", "actualDrawerCash", "difference", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreProfile" },
+      "description": "Owner-scoped store settings document (doc id: store)."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Owner-scoped product catalog and real-time stock quantities."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Owner-scoped POS transactions with terminal Batal lock."
+    },
+    "/users/{userId}/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/ShiftRecord" },
+      "description": "Owner-scoped immutable shift reconciliation records."
+    }
+  }
+}

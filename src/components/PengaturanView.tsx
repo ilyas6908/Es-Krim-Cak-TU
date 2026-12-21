@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { User } from 'firebase/auth';
 import {
   Check,
   Download,
@@ -15,6 +16,7 @@ import { ProductPhotoManager } from './ProductPhotoManager';
 import { StoreLocationManager } from './StoreLocationManager';
 import { OwnerSecurityManager } from './OwnerSecurityManager';
 import { PaymentSettingsManager } from './PaymentSettingsManager';
+import { CloudSyncManager } from './CloudSyncManager';
 
 interface PengaturanViewProps {
   settings: StoreSettings;
@@ -39,9 +41,18 @@ interface PengaturanViewProps {
   onSavedToast?: (msg: string) => void;
   onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
   onLockOwner: () => void;
+  cloudUser: User | null;
+  cloudAuthReady: boolean;
+  cloudLiveSyncEnabled: boolean;
+  cloudShiftCount: number;
+  onCloudSignIn: () => Promise<void>;
+  onCloudSignOut: () => Promise<void>;
+  onToggleCloudLiveSync: (enabled: boolean) => void;
+  onCloudUploadAll: () => Promise<void>;
+  onCloudPullOnce: () => Promise<void>;
 }
 
-export type SettingsTab = 'perangkat' | 'lokasi' | 'pembayaran' | 'foto' | 'keamanan' | 'saran' | 'sheets';
+export type SettingsTab = 'perangkat' | 'lokasi' | 'pembayaran' | 'cloud' | 'foto' | 'keamanan' | 'saran' | 'sheets';
 
 const DENSITY_OPTIONS: { id: LayoutDensity; label: string; desc: string }[] = [
   { id: 'auto', label: 'Otomatis', desc: 'Menyesuaikan lebar layar HP, tablet, atau PC.' },
@@ -79,6 +90,15 @@ export function PengaturanView({
   onSavedToast,
   onNotify,
   onLockOwner,
+  cloudUser,
+  cloudAuthReady,
+  cloudLiveSyncEnabled,
+  cloudShiftCount,
+  onCloudSignIn,
+  onCloudSignOut,
+  onToggleCloudLiveSync,
+  onCloudUploadAll,
+  onCloudPullOnce,
 }: PengaturanViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(requestedTab || 'perangkat');
   const [targetDraft, setTargetDraft] = useState(String(settings.dailyTarget || 500000));
@@ -195,6 +215,7 @@ export function PengaturanView({
               { id: 'perangkat', label: 'Perangkat & Tampilan' },
               { id: 'lokasi', label: 'Lokasi Toko' },
               { id: 'pembayaran', label: 'Pembayaran' },
+              { id: 'cloud', label: 'Cloud Sync' },
               { id: 'foto', label: 'Foto Produk' },
               { id: 'keamanan', label: 'Keamanan' },
               { id: 'saran', label: 'Saran' },
@@ -427,6 +448,23 @@ export function PengaturanView({
           settings={settings}
           onSaveSettings={onSaveSettings}
           onNotify={onNotify}
+        />
+      )}
+
+      {activeTab === 'cloud' && (
+        <CloudSyncManager
+          user={cloudUser}
+          authReady={cloudAuthReady}
+          liveSyncEnabled={cloudLiveSyncEnabled}
+          isBusy={isSyncBusy}
+          productCount={products.length}
+          transactionCount={transactions.length}
+          shiftCount={cloudShiftCount}
+          onSignIn={onCloudSignIn}
+          onSignOut={onCloudSignOut}
+          onToggleLiveSync={onToggleCloudLiveSync}
+          onUploadAll={onCloudUploadAll}
+          onPullOnce={onCloudPullOnce}
         />
       )}
 

@@ -20,6 +20,7 @@ interface ProductFormState {
   name: string;
   category: ProductCategory;
   price: string;
+  costPrice: string;
   stock: string;
   minStock: string;
   unit: string;
@@ -32,6 +33,7 @@ const EMPTY_FORM: ProductFormState = {
   name: '',
   category: 'Cup',
   price: '12000',
+  costPrice: '',
   stock: '20',
   minStock: '5',
   unit: 'cup',
@@ -97,6 +99,7 @@ export function StokView({
       name: product.name,
       category: product.category,
       price: String(product.price),
+      costPrice: product.costPrice !== undefined ? String(product.costPrice) : '',
       stock: String(product.stock),
       minStock: String(product.minStock),
       unit: product.unit,
@@ -114,6 +117,8 @@ export function StokView({
       return;
     }
     const price = Number(form.price);
+    const costRaw = form.costPrice.trim();
+    const costPrice = costRaw === '' ? undefined : Math.max(0, Math.round(Number(costRaw) || 0));
     const stock = Number(form.stock);
     const minStock = Number(form.minStock);
     if (!Number.isFinite(price) || price < 0) {
@@ -133,6 +138,7 @@ export function StokView({
         name: form.name.trim(),
         category: form.category,
         price: Math.round(price),
+        costPrice,
         stock: Math.round(stock),
         minStock: Math.max(0, Math.round(Number.isFinite(minStock) ? minStock : 5)),
         unit: form.unit.trim() || 'pcs',
@@ -299,7 +305,12 @@ export function StokView({
                         </td>
                         <td className="px-4 py-3 text-[#475467]">{p.category}</td>
                         <td className="px-4 py-3 text-right font-mono font-medium text-[#101828] tabular-nums whitespace-nowrap">
-                          {formatRupiah(p.price)}
+                          <div>{formatRupiah(p.price)}</div>
+                          {p.costPrice !== undefined && p.costPrice > 0 && (
+                            <div className="mt-0.5 text-[10px] font-normal text-[#667085]">
+                              HPP {formatRupiah(p.costPrice)}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <span
@@ -387,6 +398,11 @@ export function StokView({
                         <p className="mt-0.5 text-xs text-[#667085]">
                           {p.category} · <span className="font-mono">{p.sku}</span> ·{' '}
                           <span className="font-mono text-[#101828]">{formatRupiah(p.price)}</span>
+                          {p.costPrice !== undefined && p.costPrice > 0 && (
+                            <span className="ml-1 font-mono text-[11px] text-[#667085]">
+                              (HPP {formatRupiah(p.costPrice)})
+                            </span>
+                          )}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
@@ -570,9 +586,9 @@ export function StokView({
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#475467]">Harga (Rp)</label>
+                  <label className="mb-1 block text-xs font-medium text-[#475467]">Harga Jual (Rp)</label>
                   <input
                     type="number"
                     min={0}
@@ -581,6 +597,19 @@ export function StokView({
                     className="h-11 w-full rounded-lg border border-[#D0D5DD] px-3 font-mono text-sm text-[#101828] tabular-nums focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
                   />
                 </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[#475467]">Modal / HPP (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.costPrice}
+                    onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                    placeholder="Opsional"
+                    className="h-11 w-full rounded-lg border border-[#D0D5DD] px-3 font-mono text-sm text-[#101828] tabular-nums placeholder:font-sans placeholder:text-xs placeholder:text-[#98A2B3] focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[#475467]">Stok Awal</label>
                   <input

@@ -157,6 +157,31 @@ export function LaporanView({
     );
     const avgBasket = trxCount > 0 ? Math.round(revenue / trxCount) : 0;
 
+    // Hitung HPP (Modal) & Laba Bersih berdasarkan snapshot item atau HPP produk saat ini
+    const productCostMap = new Map<string, number>();
+    products.forEach((p) => {
+      if (p.costPrice !== undefined && p.costPrice > 0) {
+        productCostMap.set(p.id, p.costPrice);
+      }
+    });
+    let totalCost = 0;
+    let costedItemsCount = 0;
+    periodTransactions.forEach((trx) => {
+      trx.items.forEach((item) => {
+        const unitCost =
+          item.costPrice !== undefined && item.costPrice > 0
+            ? item.costPrice
+            : productCostMap.get(item.productId) || 0;
+        if (unitCost > 0) {
+          totalCost += unitCost * item.qty;
+          costedItemsCount += item.qty;
+        }
+      });
+    });
+    const netProfit = revenue - totalCost;
+    const profitMargin = revenue > 0 ? Math.round((netProfit / revenue) * 100) : 0;
+    const hasAnyCostData = costedItemsCount > 0;
+
     // Ranking produk
     const prodMap = new Map<string, { id: string; name: string; category: string; qty: number; revenue: number }>();
     const catMap = new Map<string, { category: string; qty: number; revenue: number }>();
@@ -287,6 +312,10 @@ export function LaporanView({
       trxCount,
       totalQty,
       avgBasket,
+      totalCost,
+      netProfit,
+      profitMargin,
+      hasAnyCostData,
       topProducts,
       byCategory,
       byMethod,
@@ -317,6 +346,8 @@ export function LaporanView({
       [],
       ['Ringkasan', `Laporan ${periodModeLabel}`, label],
       ['Total Pendapatan', reportData.revenue],
+      ['Total HPP (Modal)', reportData.totalCost],
+      ['Laba Bersih Estimasi', reportData.netProfit],
       ['Total Transaksi Selesai', reportData.trxCount],
       ['Total Item Terjual', reportData.totalQty],
       ['Total Diskon', reportData.discountTotal],
@@ -582,6 +613,43 @@ export function LaporanView({
             {formatRupiah(reportData.discountTotal)}
           </p>
         </div>
+      </div>
+
+      {/* HPP & Net Profit Card */}
+      <div className="mt-3 rounded-xl border border-[#E4E7EC] bg-[#FAFBFB] px-4 py-3.5 sm:px-5">
+        {reportData.hasAnyCostData ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5 text-xs">
+              <div>
+                <span className="text-[#667085]">Total HPP (Modal): </span>
+                <span className="font-mono font-semibold text-[#344054] tabular-nums">
+                  {formatRupiah(reportData.totalCost)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#667085]">Margin: </span>
+                <span className="font-mono font-semibold text-[#0F766E] tabular-nums">
+                  {reportData.profitMargin}%
+                </span>
+              </div>
+            </div>
+            <div className="text-left sm:text-right">
+              <p className="text-[11px] font-medium text-[#667085]">Estimasi Laba Bersih ({periodModeLabel})</p>
+              <p
+                className={`font-mono text-lg font-bold tabular-nums ${
+                  reportData.netProfit >= 0 ? 'text-[#0F766E]' : 'text-[#DC2626]'
+                }`}
+              >
+                {formatRupiah(reportData.netProfit)}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[#667085]">
+            Isi kolom <strong>Modal / HPP</strong> pada menu <strong>Stok</strong> agar laporan
+            menghitung laba bersih dan margin secara otomatis.
+          </p>
+        )}
       </div>
 
       {/* Empty State or Detailed Charts + Tables */}
