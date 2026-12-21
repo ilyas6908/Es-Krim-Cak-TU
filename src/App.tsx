@@ -125,6 +125,7 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeReceipt, setActiveReceipt] = useState<Transaction | null>(null);
   const [celebrateReceipt, setCelebrateReceipt] = useState(false);
+  const [shouldAutoPrintReceipt, setShouldAutoPrintReceipt] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSyncBusy, setIsSyncBusy] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -421,14 +422,9 @@ export default function App() {
       }
 
       setCelebrateReceipt(true);
+      setShouldAutoPrintReceipt(settings.autoPrintReceipt);
       setActiveReceipt(finalTrx);
       setIsSubmitting(false);
-
-      if (settings.autoPrintReceipt) {
-        window.setTimeout(() => {
-          window.print();
-        }, 350);
-      }
     },
     [cart, products, hasValidUrl, settings.appsScriptUrl, settings.autoPrintReceipt, showToast],
   );
@@ -913,6 +909,7 @@ export default function App() {
                 hasAppsScriptUrl={hasValidUrl}
                 isSyncingQueue={isSyncBusy}
                 onShowReceipt={(trx) => {
+                  setShouldAutoPrintReceipt(false);
                   setCelebrateReceipt(trx.status === 'Selesai');
                   setActiveReceipt(trx);
                 }}
@@ -1035,9 +1032,12 @@ export default function App() {
         transaction={activeReceipt}
         settings={settings}
         showCelebration={celebrateReceipt}
+        autoPrint={shouldAutoPrintReceipt}
+        onNotify={showToast}
         onClose={() => {
           setActiveReceipt(null);
           setCelebrateReceipt(false);
+          setShouldAutoPrintReceipt(false);
         }}
       />
 
