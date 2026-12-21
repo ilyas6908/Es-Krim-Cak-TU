@@ -35,10 +35,12 @@ interface KasirViewProps {
   density: LayoutDensity;
   cardSize: CardSize;
   storeName: string;
+  storeAddress: string;
   showInstallButton: boolean;
   onInstallClick: () => void;
   onOpenAgenda: () => void;
   onOpenLaporan: () => void;
+  onOpenMap: () => void;
 }
 
 export function KasirView({
@@ -53,10 +55,12 @@ export function KasirView({
   density,
   cardSize,
   storeName,
+  storeAddress,
   showInstallButton,
   onInstallClick,
   onOpenAgenda,
   onOpenLaporan,
+  onOpenMap,
 }: KasirViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | ProductCategory>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -115,10 +119,12 @@ export function KasirView({
         <section className="min-w-0">
           <HeroTypingBanner
             storeName={storeName}
+            storeAddress={storeAddress}
             showInstallButton={showInstallButton}
             onInstallClick={onInstallClick}
             onOpenAgenda={onOpenAgenda}
             onOpenLaporan={onOpenLaporan}
+            onOpenMap={onOpenMap}
           />
           {/* Search & Category Toolbar */}
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

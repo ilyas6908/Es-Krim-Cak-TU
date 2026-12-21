@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Download, RefreshCw } from 'lucide-react';
 import { StoreSettings } from '../types/pos';
 import { CODE_GS_CODE, SETUP_GS_CODE } from '../data/appsScriptCode';
@@ -38,6 +38,11 @@ export function SheetsView({
   const [copiedFile, setCopiedFile] = useState<'setup' | 'code' | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    setStoreName(settings.storeName);
+    setAddress(settings.address);
+  }, [settings.storeName, settings.address]);
 
   const validUrl = isValidAppsScriptUrl(urlDraft);
   const activeCode = activeFile === 'setup' ? SETUP_GS_CODE : CODE_GS_CODE;

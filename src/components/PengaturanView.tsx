@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Download,
@@ -12,6 +12,7 @@ import { DevicePlatform } from '../hooks/usePWAInstall';
 import { formatRupiah, getDateKey, getTodayKey } from '../lib/format';
 import { SheetsView } from './SheetsView';
 import { ProductPhotoManager } from './ProductPhotoManager';
+import { StoreLocationManager } from './StoreLocationManager';
 
 interface PengaturanViewProps {
   settings: StoreSettings;
@@ -31,9 +32,12 @@ interface PengaturanViewProps {
   onSyncPendingQueue: () => Promise<void>;
   onGoToStok: () => void;
   onUpdateProductImage: (productId: string, nextImage: string | undefined) => void;
+  requestedTab?: SettingsTab;
+  requestedTabKey?: number;
+  onSavedToast?: (msg: string) => void;
 }
 
-type SettingsTab = 'perangkat' | 'foto' | 'saran' | 'sheets';
+export type SettingsTab = 'perangkat' | 'lokasi' | 'foto' | 'saran' | 'sheets';
 
 const DENSITY_OPTIONS: { id: LayoutDensity; label: string; desc: string }[] = [
   { id: 'auto', label: 'Otomatis', desc: 'Menyesuaikan lebar layar HP, tablet, atau PC.' },
@@ -66,10 +70,19 @@ export function PengaturanView({
   onSyncPendingQueue,
   onGoToStok,
   onUpdateProductImage,
+  requestedTab,
+  requestedTabKey,
+  onSavedToast,
 }: PengaturanViewProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('perangkat');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(requestedTab || 'perangkat');
   const [targetDraft, setTargetDraft] = useState(String(settings.dailyTarget || 500000));
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab, requestedTabKey]);
 
   const dynamicSuggestions = useMemo(() => {
     const tips: { title: string; detail: string; priority: 'Penting' | 'Peluang' | 'Tips' }[] = [];
@@ -173,6 +186,7 @@ export function PengaturanView({
           {(
             [
               { id: 'perangkat', label: 'Perangkat & Tampilan' },
+              { id: 'lokasi', label: 'Lokasi Toko' },
               { id: 'foto', label: 'Foto Produk' },
               { id: 'saran', label: 'Saran' },
               { id: 'sheets', label: 'Sheets & Struk' },
@@ -369,6 +383,14 @@ export function PengaturanView({
             </div>
           </section>
         </div>
+      )}
+
+      {activeTab === 'lokasi' && (
+        <StoreLocationManager
+          settings={settings}
+          onSaveSettings={onSaveSettings}
+          onSavedToast={onSavedToast}
+        />
       )}
 
       {activeTab === 'foto' && (

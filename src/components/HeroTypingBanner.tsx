@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Download, BarChart3 } from 'lucide-react';
+import { CalendarDays, Download, BarChart3, MapPin } from 'lucide-react';
 
 interface HeroTypingBannerProps {
   storeName: string;
+  storeAddress: string;
   showInstallButton: boolean;
   onInstallClick: () => void;
   onOpenAgenda: () => void;
   onOpenLaporan: () => void;
+  onOpenMap: () => void;
 }
 
 const TYPING_PHRASES = [
@@ -18,10 +20,12 @@ const TYPING_PHRASES = [
 
 export function HeroTypingBanner({
   storeName,
+  storeAddress,
   showInstallButton,
   onInstallClick,
   onOpenAgenda,
   onOpenLaporan,
+  onOpenMap,
 }: HeroTypingBannerProps) {
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [charCount, setCharCount] = useState(0);
@@ -89,9 +93,22 @@ export function HeroTypingBanner({
 
       <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 max-w-2xl">
-          <p className="text-xs font-medium tracking-wide text-[#5EEAD4]">
-            {storeName} · Operasional Kasir &amp; Agenda
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="font-medium tracking-wide text-[#5EEAD4]">
+              {storeName} · Operasional Kasir &amp; Agenda
+            </span>
+            <button
+              type="button"
+              onClick={onOpenMap}
+              className="inline-flex min-w-0 max-w-full items-center gap-1 text-[#CBD5E1] transition-colors hover:text-[#5EEAD4] cursor-pointer"
+              title="Lihat peta lokasi toko"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
+              <span className="truncate underline decoration-white/30 underline-offset-2 hover:decoration-[#5EEAD4]">
+                {storeAddress.trim() || 'Atur lokasi toko'}
+              </span>
+            </button>
+          </div>
           <h1 className="mt-1.5 min-h-[2.6em] font-display text-xl font-bold leading-snug tracking-tight text-white sm:min-h-[1.4em] sm:text-2xl lg:text-[26px]">
             <span>{activeText}</span>
             <span

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, CalendarDays, ReceiptText, Settings, Store } from 'lucide-react';
+import { BarChart3, Boxes, CalendarDays, MapPin, ReceiptText, Settings, Store } from 'lucide-react';
 import {
   AgendaItem,
   AppView,
@@ -28,11 +28,12 @@ import { StokView } from './components/StokView';
 import { LaporanView } from './components/LaporanView';
 import { AgendaView } from './components/AgendaView';
 import { RiwayatView } from './components/RiwayatView';
-import { PengaturanView } from './components/PengaturanView';
+import { PengaturanView, SettingsTab } from './components/PengaturanView';
 import { ReceiptModal } from './components/ReceiptModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import { OfflineBanner } from './components/OfflineBanner';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+import { StoreMapModal } from './components/StoreMapModal';
 
 const STORAGE_KEYS = {
   products: 'caktu_pos_products_v1',
@@ -112,11 +113,20 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSyncBusy, setIsSyncBusy] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [storeMapOpen, setStoreMapOpen] = useState(false);
+  const [settingsTabRequest, setSettingsTabRequest] = useState<{ tab: SettingsTab; key: number } | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const [waActiveAgenda, setWaActiveAgenda] = useState<AgendaItem | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
 
   const pwa = usePWAInstall();
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
 
   const showToast = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
     setToast({ text, tone });
@@ -681,17 +691,46 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828]">
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-8 px-4 sm:h-16 sm:px-6">
-          {/* Zone 1: Single-line brand wordmark */}
-          <button
-            type="button"
-            onClick={() => setView('kasir')}
-            className="font-display text-lg font-bold tracking-tight text-[#101828] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Es Krim Cak TU
-          </button>
+        <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 sm:gap-8 px-4 sm:h-16 sm:px-6">
+          {/* Zone 1: Single-line brand wordmark + compact store location trigger */}
+          <div className="flex min-w-0 items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setView('kasir')}
+              className="font-display text-lg font-bold tracking-tight text-[#101828] whitespace-nowrap truncate max-w-[165px] sm:max-w-none cursor-pointer"
+            >
+              {settings.storeName}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoreMapOpen(true)}
+              title={`Lokasi: ${settings.address || 'Atur alamat toko'}`}
+              aria-label={`Lihat peta lokasi ${settings.storeName}`}
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-lg border border-[#E4E7EC] bg-[#FAFBFB] px-2 text-xs font-medium text-[#475467] transition-colors hover:border-[#0F766E]/40 hover:bg-[#F0FDFA] hover:text-[#0F766E] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <MapPin className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+              <span className="hidden sm:inline">Lokasi</span>
+            </button>
+          </div>
 
           {/* Zone 2: 5 clean single-line navigation links */}
           <nav className="hidden items-center gap-6 md:flex" aria-label="Navigasi utama">
@@ -748,10 +787,12 @@ export default function App() {
             density={settings.density}
             cardSize={settings.cardSize}
             storeName={settings.storeName}
+            storeAddress={settings.address}
             showInstallButton={!pwa.isInstalled}
             onInstallClick={() => void handleBannerInstallClick()}
             onOpenAgenda={() => setView('agenda')}
             onOpenLaporan={() => setView('laporan')}
+            onOpenMap={() => setStoreMapOpen(true)}
           />
         )}
 
@@ -822,6 +863,9 @@ export default function App() {
             onSyncPendingQueue={handleSyncPendingQueue}
             onGoToStok={() => setView('stok')}
             onUpdateProductImage={handleUpdateProductImage}
+            requestedTab={settingsTabRequest?.tab}
+            requestedTabKey={settingsTabRequest?.key}
+            onSavedToast={(msg) => showToast(msg)}
           />
         )}
       </main>
@@ -873,6 +917,18 @@ export default function App() {
         isInstalled={pwa.isInstalled}
         onInstall={pwa.install}
         onClose={() => setInstallModalOpen(false)}
+      />
+
+      {/* Store Location Google Map Modal */}
+      <StoreMapModal
+        open={storeMapOpen}
+        storeName={settings.storeName}
+        address={settings.address}
+        onClose={() => setStoreMapOpen(false)}
+        onEditLocation={() => {
+          setSettingsTabRequest({ tab: 'lokasi', key: Date.now() });
+          setView('pengaturan');
+        }}
       />
 
       {/* Offline Mode Indicator */}
