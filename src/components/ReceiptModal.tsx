@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy, Printer, X } from 'lucide-react';
 import { StoreSettings, Transaction } from '../types/pos';
-import { formatDateTimeID, formatRupiah } from '../lib/format';
+import { formatDateTimeID, formatRupiah, getAppCreditFooter } from '../lib/format';
 import { ConfettiCelebrationCard } from './ConfettiCelebrationCard';
 
 type PaperWidth = '80mm' | '58mm';
@@ -53,6 +53,8 @@ function buildPlainTextReceipt(transaction: Transaction, settings: StoreSettings
     lines.push(line);
     lines.push(settings.receiptFooter.trim());
   }
+  lines.push(line);
+  lines.push(getAppCreditFooter(settings.storeName));
   return lines.join('\n');
 }
 
@@ -174,6 +176,14 @@ function ReceiptPaper({
           {settings.receiptFooter.trim()}
         </p>
       )}
+
+      <p
+        className={`struk-divider struk-muted text-center font-sans text-[10px] leading-snug text-[#667085] ${
+          hasFooter ? 'mt-2 pt-2 border-t border-dotted border-[#D0D5DD]' : 'mt-3 pt-3 border-t border-dashed border-[#D0D5DD]'
+        }`}
+      >
+        {getAppCreditFooter(settings.storeName)}
+      </p>
     </div>
   );
 }

@@ -24,7 +24,13 @@ import {
   Transaction,
 } from './types/pos';
 import { DEFAULT_IMAGE_BY_ID, DEFAULT_PRODUCTS, DEFAULT_SETTINGS } from './data/defaultProducts';
-import { downloadTextFile, generateTransactionId, getDateKey, getTodayKey } from './lib/format';
+import {
+  downloadTextFile,
+  generateTransactionId,
+  getAppCreditFooter,
+  getDateKey,
+  getTodayKey,
+} from './lib/format';
 import {
   adjustStockInSheets,
   deleteProductInSheets,
@@ -716,7 +722,12 @@ export default function App() {
       t.syncStatus,
       `"${t.items.map((i) => `${i.name} x${i.qty}`).join(', ').replace(/"/g, '""')}"`,
     ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => r.join(',')),
+      '',
+      `"${getAppCreditFooter(settings.storeName).replace(/"/g, '""')}"`,
+    ].join('\n');
     downloadTextFile(
       `transaksi-eskrim-caktu-${new Date().toISOString().slice(0, 10)}.csv`,
       csv,
@@ -780,7 +791,7 @@ export default function App() {
       )}
 
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-40 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
+      <header className="no-print sticky top-0 z-40 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 sm:gap-8 px-4 sm:h-16 sm:px-6">
           {/* Zone 1: Linear Magic Border wrapping store name + Lokasi */}
           <div className="magic-border shrink-0">
@@ -860,7 +871,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="pb-28 md:pb-14">
+      <main className="pb-6 md:pb-8">
         {view === 'kasir' && (
           <KasirView
             products={products}
@@ -912,6 +923,7 @@ export default function App() {
                 transactions={transactions}
                 products={products}
                 dailyTarget={settings.dailyTarget}
+                storeName={settings.storeName}
                 onGoToKasir={() => setView('kasir')}
                 onNotify={showToast}
               />
@@ -977,9 +989,14 @@ export default function App() {
         )}
       </main>
 
+      {/* App Footer (also printed on non-receipt documents) */}
+      <footer className="app-print-footer border-t border-[#E4E7EC] bg-white/80 px-4 pt-4 pb-24 text-center text-xs font-medium text-[#667085] md:pb-5">
+        <p className="tracking-tight">{getAppCreditFooter(settings.storeName)}</p>
+      </footer>
+
       {/* Mobile Bottom Navigation Bar (5 roomy items, 56px + safe area) */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#E4E7EC] bg-white/95 backdrop-blur-md pb-safe md:hidden"
+        className="no-print fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#E4E7EC] bg-white/95 backdrop-blur-md pb-safe md:hidden"
         aria-label="Navigasi bawah"
       >
         {NAV_ITEMS.map((item) => {
@@ -1061,7 +1078,7 @@ export default function App() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className={`toast-in fixed left-1/2 top-[70px] z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
+          className={`no-print toast-in fixed left-1/2 top-[70px] z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg ${
             toast.tone === 'error'
               ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
               : toast.tone === 'success'

@@ -186,7 +186,7 @@
     print-color-adjust: exact;
   }
 
-  body > *:not(#struk-print-root) {
+  body:has(#struk-print-root) > *:not(#struk-print-root) {
     display: none !important;
   }
 
@@ -232,6 +232,19 @@
 
   #struk-print-root .struk-divider {
     border-color: #000000 !important;
+  }
+
+  .app-print-footer {
+    display: block !important;
+    margin-top: 16px !important;
+    padding: 10px 0 !important;
+    border-top: 1px dashed #000000 !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    text-align: center !important;
+    font-size: 10px !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .no-print {

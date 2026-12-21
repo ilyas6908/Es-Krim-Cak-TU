@@ -100,3 +100,9 @@ export function formatReadableDateID(dateKey: string): string {
     year: 'numeric',
   });
 }
+
+export function getAppCreditFooter(appName?: string): string {
+  const cleanName = (appName || '').trim() || 'Es Krim Cak TU';
+  return `${cleanName} BY Ilyas Auliya Alqarany @${new Date().getFullYear()}`;
+}
+

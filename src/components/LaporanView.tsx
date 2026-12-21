@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Product, Transaction } from '../types/pos';
-import { downloadTextFile, formatRupiah, getDateKey, getTodayKey } from '../lib/format';
+import { downloadTextFile, formatRupiah, getAppCreditFooter, getDateKey, getTodayKey } from '../lib/format';
 
 interface LaporanViewProps {
   transactions: Transaction[];
   products: Product[];
   dailyTarget: number;
+  storeName?: string;
   onGoToKasir: () => void;
   onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }
@@ -53,6 +54,7 @@ export function LaporanView({
   transactions,
   products,
   dailyTarget,
+  storeName,
   onGoToKasir,
   onNotify,
 }: LaporanViewProps) {
@@ -319,6 +321,8 @@ export function LaporanView({
       ['Total Item Terjual', reportData.totalQty],
       ['Total Diskon', reportData.discountTotal],
       ['Transaksi Batal', cancelledCount],
+      [],
+      [`"${getAppCreditFooter(storeName).replace(/"/g, '""')}"`],
     ];
     const csv = [
       headers.join(','),
