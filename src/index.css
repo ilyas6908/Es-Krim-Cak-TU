@@ -147,6 +147,36 @@
     0 0 20px rgba(16, 185, 129, 0.32);
 }
 
+@keyframes gradientTextFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.gradient-text-animated {
+  background-image: linear-gradient(
+    115deg,
+    #34D399 0%,
+    #38BDF8 24%,
+    #A78BFA 46%,
+    #FDE68A 68%,
+    #FB7185 84%,
+    #34D399 100%
+  );
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: gradientTextFlow 7s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -158,7 +188,8 @@
   .confetti-piece {
     display: none !important;
   }
-  .magic-border::before {
+  .magic-border::before,
+  .gradient-text-animated {
     animation: none !important;
   }
 }

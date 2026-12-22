@@ -109,11 +109,11 @@ export function HeroTypingBanner({
               </span>
             </button>
           </div>
-          <h1 className="mt-1.5 min-h-[2.6em] font-display text-xl font-bold leading-snug tracking-tight text-white sm:min-h-[1.4em] sm:text-2xl lg:text-[26px]">
-            <span>{activeText}</span>
+          <h1 className="mt-2 min-h-[2.6em] font-display text-2xl font-extrabold leading-[1.18] tracking-tight sm:min-h-[1.35em] sm:text-3xl lg:text-[34px]">
+            <span className="gradient-text-animated">{activeText}</span>
             <span
               aria-hidden="true"
-              className="typing-cursor ml-1 inline-block h-[0.95em] w-[2.5px] translate-y-[2px] bg-[#5EEAD4]"
+              className="typing-cursor ml-1 inline-block h-[0.9em] w-[3px] translate-y-[2px] rounded-full bg-[#5EEAD4]"
             />
           </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-[#CBD5E1] sm:text-sm">
