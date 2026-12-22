@@ -14,6 +14,7 @@ import { ProductVisual } from './ProductVisual';
 import { CartPanel } from './CartPanel';
 import { HeroTypingBanner } from './HeroTypingBanner';
 import { QuickStatsStrip } from './QuickStatsStrip';
+import { AppTheme, ThemeToggleCard } from './ThemeToggle';
 import { StoreSettings, Transaction } from '../types/pos';
 
 interface KasirViewProps {
@@ -48,6 +49,8 @@ interface KasirViewProps {
   onOpenMap: () => void;
   onOpenPaymentSettings: () => void;
   onNotify?: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  theme: AppTheme;
+  onToggleTheme: () => void;
 }
 
 export function KasirView({
@@ -73,6 +76,8 @@ export function KasirView({
   onOpenMap,
   onOpenPaymentSettings,
   onNotify,
+  theme,
+  onToggleTheme,
 }: KasirViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | ProductCategory>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
@@ -138,6 +143,7 @@ export function KasirView({
             onOpenLaporan={onOpenLaporan}
             onOpenMap={onOpenMap}
           />
+          <ThemeToggleCard theme={theme} onToggle={onToggleTheme} />
           <QuickStatsStrip
             products={products}
             transactions={transactions}

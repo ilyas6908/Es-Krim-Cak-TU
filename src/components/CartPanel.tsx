@@ -443,7 +443,7 @@ export function CartPanel({
                     type="button"
                     onClick={() => setQrZoomOpen(true)}
                     title="Perbesar kode QRIS"
-                    className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E4E7EC] bg-white p-1 cursor-pointer"
+                    className="keep-light group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E4E7EC] bg-white p-1 cursor-pointer"
                   >
                     <img
                       src={effectiveQrImageUrl}
@@ -635,7 +635,7 @@ export function CartPanel({
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white p-3">
+            <div className="keep-light mt-4 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white p-3">
               <img
                 src={effectiveQrImageUrl}
                 alt="Kode QRIS pembayaran diperbesar"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -59,6 +59,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/aut
 import { OwnerLoginView } from './components/OwnerLoginView';
 import { OnboardingTourModal } from './components/OnboardingTourWidget';
 import { TutupShiftModal } from './components/TutupShiftModal';
+import { AppTheme, ThemeToggleButton } from './components/ThemeToggle';
 import { loadOwnerSession, saveOwnerSession } from './lib/ownerAuth';
 import { auth, googleProvider } from './lib/firebase';
 import {
@@ -81,6 +82,7 @@ const STORAGE_KEYS = {
   settings: 'caktu_pos_settings_v1',
   agendas: 'caktu_pos_agendas_v1',
   shifts: 'caktu_pos_shifts_v1',
+  theme: 'caktu_pos_theme_v1',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -167,6 +169,13 @@ export default function App() {
   const [tourOpen, setTourOpen] = useState(false);
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{ tab: SettingsTab; key: number } | null>(null);
+  const [theme, setTheme] = useState<AppTheme>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.theme) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => loadOwnerSession());
   const [cloudUser, setCloudUser] = useState<User | null>(null);
@@ -246,6 +255,43 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
   }, [settings]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const isDark = theme === 'dark';
+    root.classList.toggle('dark', isDark);
+    root.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDark ? '#0B1220' : '#0F766E');
+    try {
+      localStorage.setItem(STORAGE_KEYS.theme, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  const themeTransitionTimerRef = useRef<number | null>(null);
+
+  const handleToggleTheme = useCallback(() => {
+    const root = document.documentElement;
+    root.classList.add('theme-transition');
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    if (themeTransitionTimerRef.current !== null) {
+      window.clearTimeout(themeTransitionTimerRef.current);
+    }
+    themeTransitionTimerRef.current = window.setTimeout(() => {
+      root.classList.remove('theme-transition');
+      themeTransitionTimerRef.current = null;
+    }, 420);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (themeTransitionTimerRef.current !== null) {
+        window.clearTimeout(themeTransitionTimerRef.current);
+      }
+    };
+  }, []);
 
   // Live Firestore real-time subscription (gated on authReady, verified user, and toggle)
   const cloudUid = cloudUser?.uid;
@@ -1057,8 +1103,9 @@ export default function App() {
             </nav>
           </div>
 
-          {/* Bar 2 (Mobile) / Zone 3 (Desktop): Panduan button before Pengaturan */}
-          <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-1.5 md:shrink-0 lg:gap-2">
+          {/* Bar 2 (Mobile) / Zone 3 (Desktop): Theme toggle, Panduan, and Pengaturan */}
+          <div className="grid grid-cols-3 gap-2 md:flex md:items-center md:gap-1.5 md:shrink-0 lg:gap-2">
+            <ThemeToggleButton theme={theme} onToggle={handleToggleTheme} />
             <button
               type="button"
               onClick={() => setTourOpen(true)}
@@ -1074,7 +1121,7 @@ export default function App() {
               onClick={() => setView('pengaturan')}
               className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 lg:px-3.5 cursor-pointer ${
                 view === 'pengaturan'
-                  ? 'bg-[#101828] text-white'
+                  ? 'bg-[#101828] text-white dark:border dark:border-[#334155] dark:bg-[#1E293B]'
                   : 'bg-[#0F766E] text-white hover:bg-[#0D655E]'
               }`}
             >
@@ -1120,6 +1167,8 @@ export default function App() {
               setView('pengaturan');
             }}
             onNotify={showToast}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
           />
         )}
 
